@@ -1,0 +1,104 @@
+/* Página para empezar el examen en Qawana (templates/launch.mustache). */
+.qawana-launch {
+    --qw-navy: #2b2f4b;
+    --qw-blue: #35a8e0;
+    font-family: Poppins, var(--bs-body-font-family, system-ui), sans-serif;
+    color: var(--qw-navy);
+    margin: 1rem 0 2rem;
+}
+.qawana-launch-head {
+    display: flex;
+    gap: 1.25rem;
+    align-items: center;
+    flex-wrap: wrap;
+    background: var(--qw-navy);
+    color: #fff;
+    border-radius: 12px;
+    padding: 1.1rem 1.5rem;
+    margin-bottom: 1.25rem;
+}
+.qawana-launch-head h3 { color: #fff; margin: 0 0 .2rem; font-size: 1.25rem; font-weight: 600; }
+.qawana-launch-head p { margin: 0; opacity: .85; }
+.qawana-launch-logo {
+    height: 34px;
+    background: #fff;
+    border-radius: 8px;
+    padding: 6px 10px;
+    box-sizing: content-box;
+}
+.qawana-steps {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 1.25rem;
+}
+.qawana-step {
+    background: #fff;
+    border: 1px solid #e3e6ef;
+    border-top: 4px solid var(--qw-blue);
+    border-radius: 12px;
+    box-shadow: 0 2px 10px rgba(43, 47, 75, .06);
+    padding: 1.5rem;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: .25rem;
+}
+.qawana-step h4 {
+    font-size: 1.15rem;
+    font-weight: 600;
+    color: var(--qw-navy);
+    display: flex;
+    align-items: center;
+    gap: .55rem;
+    margin-bottom: .6rem;
+}
+.qawana-num {
+    display: inline-grid;
+    place-items: center;
+    width: 1.8rem;
+    height: 1.8rem;
+    border-radius: 50%;
+    background: var(--qw-navy);
+    color: #fff;
+    font-size: .95rem;
+}
+.qawana-step p { margin-bottom: .5rem; }
+.qawana-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 1.6rem;
+    font-weight: 600;
+    letter-spacing: .06em;
+    border: 1px dashed var(--qw-blue);
+    background: #f2f9fd;
+    border-radius: 10px;
+    padding: .55rem 1.1rem;
+    margin: .25rem 0 .75rem;
+    user-select: all;
+}
+.qawana-launch .qawana-btn {
+    border-radius: 999px;
+    padding: .5rem 1.4rem;
+    font-weight: 600;
+    background: var(--qw-navy);
+    border-color: var(--qw-navy);
+    color: #fff;
+}
+.qawana-launch .qawana-btn:hover,
+.qawana-launch .qawana-btn:focus { background: #3a3f63; border-color: #3a3f63; color: #fff; }
+.qawana-launch .qawana-btn-outline { background: #fff; color: var(--qw-navy); border: 2px solid var(--qw-blue); }
+.qawana-launch .qawana-btn-outline:hover,
+.qawana-launch .qawana-btn-outline:focus { background: var(--qw-blue); border-color: var(--qw-blue); color: #fff; }
+.qawana-alert {
+    background: #fff7e6;
+    border-radius: 8px;
+    padding: .55rem .75rem;
+    font-size: .875rem;
+    text-align: left;
+}
+.qawana-small { font-size: .825rem; color: #6a6f88; margin-top: .6rem; }
+.qawana-again { margin-top: .25rem; }
+.qawana-launch .qawana-link { font-size: .85rem; color: var(--qw-blue); }
