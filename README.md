@@ -5,8 +5,7 @@ dentro de la **app de escritorio Qawana**, y sólo si la institución tiene una
 licencia vigente en el SaaS de Qawana.
 
 Se instala en `mod/quiz/accessrule/qawana`. Requiere **Moodle 4.5 LTS** o
-posterior (probado en 4.5; 5.0 declarado; 5.1 movió el código a `public/` y
-falta probarlo) y la extensión `sodium` de PHP (incluida desde PHP 7.2).
+posterior (probado en 4.5 y 5.3.2) y la extensión `sodium` de PHP (incluida desde PHP 7.2).
 
 ## Cómo funciona
 
@@ -41,6 +40,35 @@ falta probarlo) y la extensión `sodium` de PHP (incluida desde PHP 7.2).
 7. A Qawana sólo se envía el id numérico del usuario y del cuestionario.
 
 Diseño completo: `docs/diseno-inicio-examen.md` en el monorepo.
+
+## Reporte de Qawana para docentes (0.5.0)
+
+En la página del cuestionario con Qawana activo, quien tenga la capacidad
+`quizaccess/qawana:viewreports` (profesor, profesor sin edición y gestor) ve el
+botón **Reporte de Qawana**:
+
+- `report.php`: totales (intentos supervisados, incidencias, intentos con
+  incidencias, anulados), filtros (estudiante, tipo, mínimo de incidencias,
+  fechas, n.º de intento, estado, sólo con incidencias) y una fila por intento.
+- `attempt.php`: datos del intento, tarjetas de incidencias con la foto de la
+  cámara y la captura de pantalla, y la sección de anulación con su historial.
+- `evidence.php`: las imágenes se piden al SaaS con las credenciales del sitio
+  (`GET /v1/evidence/{id}`); el navegador nunca recibe el secreto.
+
+Los datos vienen del SaaS (`GET /v1/sites/me/quizzes/{quiz}/sessions` y
+`GET /v1/exam-sessions/{id}/report`); el SaaS sólo guarda ids y aquí se cruzan
+con usuarios e intentos (por `attempt_id`, o por usuario y hora si la app es
+anterior a la que lo envía).
+
+**Anular examen** (`quizaccess/qawana:annulattempts`, profesor y gestor):
+formulario con detalle obligatorio y nota (0 por omisión, editable hasta la nota
+máxima). Pone esa nota al intento (`quiz_attempts.sumgrades`) y la pasa al libro
+de calificaciones. **Reversar anulación**: motivo obligatorio; devuelve la nota
+que tenía el intento. Todo queda en `quizaccess_qawana_annul` (quién, cuándo,
+motivo, nota antes y después) y en los registros (eventos `attempt_annulled` y
+`annulment_reverted`). Si Moodle recalifica el intento, la anulación vigente se
+vuelve a aplicar. Con método «calificación más alta», la nota final del
+estudiante sigue siendo la de su mejor intento no anulado.
 
 ## Migrar desde quizaccess_kawana
 

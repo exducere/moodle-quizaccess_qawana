@@ -1,0 +1,68 @@
+<?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+namespace quizaccess_qawana\local;
+
+/**
+ * Pruebas del cruce de sesiones de Qawana con los intentos y de los filtros del reporte.
+ *
+ * @package    quizaccess_qawana
+ * @copyright  2026 Exducere Online
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \quizaccess_qawana\local\report
+ */
+final class report_test extends \advanced_testcase {
+
+    public function test_match_attempt_by_id_then_by_time(): void {
+        $a1 = (object) ['id' => 10, 'timestart' => 1000, 'timefinish' => 2000];
+        $a2 = (object) ['id' => 11, 'timestart' => 5000, 'timefinish' => 6000];
+        $this->assertSame($a2, report::match_attempt((object) ['attempt_id' => 11, 'created_at' => 1], [$a1, $a2]));
+        $this->assertSame($a1, report::match_attempt((object) ['attempt_id' => null, 'created_at' => 900,
+            'first_event_at' => 1100, 'last_event_at' => 1900], [$a1, $a2]));
+        $this->assertSame($a2, report::match_attempt((object) ['created_at' => 4800, 'first_event_at' => 5050,
+            'last_event_at' => 5900], [$a1, $a2]));
+        $this->assertNull(report::match_attempt((object) ['created_at' => 9000, 'first_event_at' => 9000,
+            'last_event_at' => 9500], [$a1, $a2]));
+    }
+
+    public function test_incident_rule(): void {
+        $this->assertTrue(report::is_incident((object) ['type' => 'face_missing', 'severity' => 'high']));
+        $this->assertTrue(report::is_incident((object) ['type' => 'gaze_away', 'severity' => 'medium']));
+        $this->assertFalse(report::is_incident((object) ['type' => 'connection_interrupted', 'severity' => 'low']));
+        $this->assertFalse(report::is_incident((object) ['type' => 'incident_acknowledged', 'severity' => 'high']));
+    }
+
+    public function test_filters_and_totals(): void {
+        $this->resetAfterTest();
+        $u1 = $this->getDataGenerator()->create_user(['firstname' => 'Erick', 'lastname' => 'Pinta', 'username' => 'epinta']);
+        $u2 = $this->getDataGenerator()->create_user(['firstname' => 'Jahir', 'lastname' => 'Guzmán', 'username' => 'jguzman']);
+        $rows = [
+            (object) ['user' => $u1, 'incident_count' => 5, 'types' => ['face_not_centered' => 3, 'gaze_away' => 2],
+                'time' => 1000, 'attempt' => (object) ['attempt' => 1], 'annul' => (object) ['id' => 1]],
+            (object) ['user' => $u2, 'incident_count' => 0, 'types' => [], 'time' => 2000,
+                'attempt' => (object) ['attempt' => 2], 'annul' => null],
+        ];
+        $this->assertCount(1, report::filter($rows, ['q' => 'guzm']));
+        $this->assertCount(1, report::filter($rows, ['only' => 1]));
+        $this->assertCount(1, report::filter($rows, ['type' => 'gaze_away']));
+        $this->assertCount(0, report::filter($rows, ['min' => 6]));
+        $this->assertCount(1, report::filter($rows, ['attempt' => 2]));
+        $this->assertCount(1, report::filter($rows, ['status' => 'annulled']));
+        $this->assertSame($u2, report::filter($rows, [])[0]->user);
+        $this->assertSame($u1, report::filter($rows, ['sort' => 'asc'])[0]->user);
+        $this->assertSame(['monitored' => 2, 'incidents' => 5, 'withincidents' => 1, 'annulled' => 1], report::totals($rows));
+    }
+}

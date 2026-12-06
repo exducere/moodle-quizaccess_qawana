@@ -142,6 +142,16 @@ class quizaccess_qawana extends access_rule_base {
      * @return string
      */
     public function description() {
-        return get_string('ruledescription', 'quizaccess_qawana');
+        $messages = [];
+        $context = $this->quizobj->get_context();
+        if (has_capability('quizaccess/qawana:viewreports', $context)) {
+            // Docentes: acceso al reporte de incidencias y capturas de Qawana.
+            $url = new moodle_url('/mod/quiz/accessrule/qawana/report.php', ['cmid' => $this->quizobj->get_cmid()]);
+            $messages[] = html_writer::link($url,
+                \quizaccess_qawana\local\ui::icon('shield') . html_writer::span(get_string('reportbutton', 'quizaccess_qawana')),
+                ['class' => 'btn qawana-report-btn']);
+        }
+        $messages[] = get_string('ruledescription', 'quizaccess_qawana');
+        return $messages;
     }
 }

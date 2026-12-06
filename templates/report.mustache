@@ -1,0 +1,171 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template quizaccess_qawana/report
+
+    Reporte de Qawana de un cuestionario: totales, filtros y lista de intentos.
+
+    Example context (json):
+    {
+        "title": "Reporte de Qawana: Examen final",
+        "icons": {"shield": "", "filter": "", "search": "", "alert": "", "clock": "", "sort": "", "doc": "", "x": "", "back": ""},
+        "totals": {"monitored": 2, "incidents": 7, "withincidents": 1, "annulled": 0},
+        "withincidentslabel": "1/2",
+        "action": "https://moodle.example/mod/quiz/accessrule/qawana/report.php",
+        "cmid": 5,
+        "f": {"q": "", "minvalue": "", "attemptvalue": "", "fromdate": "", "todate": ""},
+        "types": [{"value": "gaze_away", "name": "Mirada fuera de la pantalla", "selected": false}],
+        "rows": [{"fullname": "Ana Pérez", "email": "ana@example.edu", "attemptno": 1, "count": 5,
+            "level": "serious", "chips": [{"name": "Rostro cortado"}], "grade": "0,00 / 60,00",
+            "annulled": true, "date": "2/12/26, 23:56", "detailurl": "#", "reviewurl": "#"}],
+        "hasrows": true,
+        "shown": 1
+    }
+}}
+<div class="qawana-report">
+    <div class="qawana-report-head">
+        <h2 class="qawana-title">{{{icons.shield}}} {{title}}</h2>
+        <a class="btn btn-secondary qawana-back" href="{{backurl}}">{{{icons.back}}} {{#str}} backtoquiz, quizaccess_qawana {{/str}}</a>
+    </div>
+
+    {{#error}}
+        <div class="alert alert-danger" role="alert">{{#str}} reportunavailable, quizaccess_qawana {{/str}} {{error}}</div>
+    {{/error}}
+
+    <div class="qawana-totals">
+        <div class="qawana-total qawana-total-navy">
+            <span class="qawana-total-num">{{totals.monitored}}</span>
+            <span class="qawana-total-label">{{#str}} totalmonitored, quizaccess_qawana {{/str}}</span>
+        </div>
+        <div class="qawana-total qawana-total-red">
+            <span class="qawana-total-num">{{totals.incidents}}</span>
+            <span class="qawana-total-label">{{#str}} totalincidents, quizaccess_qawana {{/str}}</span>
+        </div>
+        <div class="qawana-total qawana-total-amber">
+            <span class="qawana-total-num">{{withincidentslabel}}</span>
+            <span class="qawana-total-label">{{#str}} totalwithincidents, quizaccess_qawana {{/str}}</span>
+        </div>
+        <div class="qawana-total qawana-total-blue">
+            <span class="qawana-total-num">{{totals.annulled}}</span>
+            <span class="qawana-total-label">{{#str}} totalannulled, quizaccess_qawana {{/str}}</span>
+        </div>
+    </div>
+
+    <details class="qawana-filters" {{#filtersopen}}open{{/filtersopen}}>
+        <summary>{{{icons.filter}}} {{#str}} filters, quizaccess_qawana {{/str}}</summary>
+        <form method="get" action="{{action}}" class="qawana-filter-form">
+            <input type="hidden" name="cmid" value="{{cmid}}">
+            <div class="qawana-field qawana-field-wide">
+                <label for="qawana-q">{{{icons.search}}} {{#str}} filtersearch, quizaccess_qawana {{/str}}</label>
+                <input id="qawana-q" class="form-control" type="search" name="q" value="{{f.q}}"
+                       placeholder="{{#str}} filtersearchplaceholder, quizaccess_qawana {{/str}}">
+            </div>
+            <div class="qawana-field">
+                <label for="qawana-type">{{{icons.alert}}} {{#str}} filtertype, quizaccess_qawana {{/str}}</label>
+                <select id="qawana-type" class="form-select custom-select" name="type">
+                    <option value="">{{#str}} filteralltypes, quizaccess_qawana {{/str}}</option>
+                    {{#types}}<option value="{{value}}" {{#selected}}selected{{/selected}}>{{name}}</option>{{/types}}
+                </select>
+            </div>
+            <div class="qawana-field">
+                <label for="qawana-min">{{#str}} filtermin, quizaccess_qawana {{/str}}</label>
+                <input id="qawana-min" class="form-control" type="number" min="0" name="min" value="{{f.minvalue}}" placeholder="3">
+            </div>
+            <div class="qawana-field">
+                <label for="qawana-status">{{#str}} filterstatus, quizaccess_qawana {{/str}}</label>
+                <select id="qawana-status" class="form-select custom-select" name="status">
+                    <option value="">{{#str}} filterstatusall, quizaccess_qawana {{/str}}</option>
+                    <option value="annulled" {{#f.statusannulled}}selected{{/f.statusannulled}}>{{#str}} filterstatusannulled, quizaccess_qawana {{/str}}</option>
+                    <option value="valid" {{#f.statusvalid}}selected{{/f.statusvalid}}>{{#str}} filterstatusvalid, quizaccess_qawana {{/str}}</option>
+                </select>
+            </div>
+            <div class="qawana-field">
+                <label for="qawana-from">{{#str}} filterfrom, quizaccess_qawana {{/str}}</label>
+                <input id="qawana-from" class="form-control" type="date" name="from" value="{{f.fromdate}}">
+            </div>
+            <div class="qawana-field">
+                <label for="qawana-to">{{#str}} filterto, quizaccess_qawana {{/str}}</label>
+                <input id="qawana-to" class="form-control" type="date" name="to" value="{{f.todate}}">
+            </div>
+            <div class="qawana-field">
+                <label for="qawana-attempt">{{#str}} filterattempt, quizaccess_qawana {{/str}}</label>
+                <input id="qawana-attempt" class="form-control" type="number" min="1" name="attempt" value="{{f.attemptvalue}}" placeholder="1">
+            </div>
+            <div class="qawana-field qawana-check">
+                <label><input type="checkbox" name="only" value="1" {{#f.only}}checked{{/f.only}}> {{#str}} filteronly, quizaccess_qawana {{/str}}</label>
+            </div>
+            <div class="qawana-filter-actions">
+                {{#f.sortasc}}<input type="hidden" name="sort" value="asc">{{/f.sortasc}}
+                <button type="submit" class="btn qawana-btn-primary">{{{icons.search}}} {{#str}} applyfilters, quizaccess_qawana {{/str}}</button>
+                <a class="btn btn-secondary" href="{{clearurl}}">{{{icons.x}}} {{#str}} clearfilters, quizaccess_qawana {{/str}}</a>
+            </div>
+        </form>
+    </details>
+
+    <p class="qawana-shown">{{#str}} shownattempts, quizaccess_qawana, {{shown}} {{/str}}</p>
+
+    {{#hasrows}}
+    <div class="table-responsive">
+        <table class="table qawana-table">
+            <thead>
+                <tr>
+                    <th scope="col">{{#str}} colstudent, quizaccess_qawana {{/str}}</th>
+                    <th scope="col">{{#str}} colattempt, quizaccess_qawana {{/str}}</th>
+                    <th scope="col">{{#str}} colincidents, quizaccess_qawana {{/str}}</th>
+                    <th scope="col">{{#str}} colgrade, quizaccess_qawana {{/str}}</th>
+                    <th scope="col"><a href="{{sorturl}}" class="qawana-sort">{{#str}} coldate, quizaccess_qawana {{/str}} {{{icons.sort}}}</a></th>
+                    <th scope="col">{{#str}} colactions, quizaccess_qawana {{/str}}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{#rows}}
+                <tr {{#annulled}}class="qawana-row-annulled"{{/annulled}}>
+                    <td>
+                        <div class="qawana-student">{{fullname}}</div>
+                        <div class="qawana-muted">{{email}}</div>
+                    </td>
+                    <td>
+                        {{#attemptno}}{{#str}} attemptnumber, quizaccess_qawana, {{attemptno}} {{/str}}{{/attemptno}}
+                        {{#noattempt}}<span class="qawana-muted">{{#str}} noattempt, quizaccess_qawana {{/str}}</span>{{/noattempt}}
+                        {{#inprogress}}<div><span class="badge qawana-badge-info">{{#str}} inprogress, quizaccess_qawana {{/str}}</span></div>{{/inprogress}}
+                    </td>
+                    <td>
+                        <span class="qawana-count qawana-count-{{level}}">{{count}}</span>
+                        <div class="qawana-chips">
+                            {{#chips}}<span class="qawana-chip">{{name}}{{#count}} ×{{count}}{{/count}}</span>{{/chips}}
+                            {{#more}}<span class="qawana-chip qawana-chip-more">+{{more}}</span>{{/more}}
+                        </div>
+                    </td>
+                    <td class="qawana-nowrap">
+                        <div>{{grade}}</div>
+                        {{#annulled}}<span class="badge qawana-badge-annulled">{{#str}} annulledbadge, quizaccess_qawana {{/str}}</span>{{/annulled}}
+                    </td>
+                    <td class="qawana-nowrap">{{date}}</td>
+                    <td class="qawana-actions">
+                        <a class="btn btn-sm qawana-btn-incidents" href="{{detailurl}}">{{{icons.shield}}} {{#str}} viewincidents, quizaccess_qawana {{/str}}</a>
+                        {{#reviewurl}}<a class="btn btn-sm btn-outline-secondary" href="{{reviewurl}}">{{{icons.doc}}} {{#str}} viewattempt, quizaccess_qawana {{/str}}</a>{{/reviewurl}}
+                    </td>
+                </tr>
+                {{/rows}}
+            </tbody>
+        </table>
+    </div>
+    {{/hasrows}}
+    {{^hasrows}}
+        {{^error}}<div class="qawana-empty">{{#str}} norows, quizaccess_qawana {{/str}}</div>{{/error}}
+    {{/hasrows}}
+</div>

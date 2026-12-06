@@ -1,0 +1,166 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template quizaccess_qawana/attempt
+
+    Detalle de un intento: datos del estudiante, anulación y tarjetas de incidencias con su captura.
+
+    Example context (json):
+    {
+        "icons": {"user": "", "back": "", "alert": "", "clock": "", "ban": "", "undo": "", "camera": "", "screen": "", "doc": ""},
+        "title": "Detalle del intento: Ana Pérez",
+        "reporturl": "#",
+        "fullname": "Ana Pérez", "username": "aperez", "email": "ana@example.edu",
+        "attemptno": 1, "started": "2 de diciembre", "finished": "2 de diciembre", "state": "Finalizado",
+        "grade": "48,00 / 60,00", "risk": 35, "risklevel": "minor",
+        "count": 1, "hascards": true,
+        "cards": [{"number": 1, "name": "Rostro cortado", "level": "serious", "severity": "Grave",
+            "description": "El rostro quedó cortado.", "time": "2/12/26 23:56:10", "cameraurl": "#", "screenurl": "#"}],
+        "canannul": true, "action": "#", "sesskey": "x", "cmid": 5, "attemptid": 9, "maxgrade": "60", "maxgradelabel": "60,00", "step": "0.01"
+    }
+}}
+<div class="qawana-report">
+    <div class="qawana-report-head">
+        <h2 class="qawana-title">{{{icons.user}}} {{title}}</h2>
+        <a class="btn btn-secondary qawana-back" href="{{reporturl}}">{{{icons.back}}} {{#str}} backtoreport, quizaccess_qawana {{/str}}</a>
+    </div>
+
+    {{#error}}
+        <div class="alert alert-danger" role="alert">{{#str}} reportunavailable, quizaccess_qawana {{/str}} {{error}}</div>
+    {{/error}}
+
+    <div class="qawana-detail-grid">
+        <section class="qawana-panel">
+            <h3 class="qawana-panel-title">{{#str}} studentinfo, quizaccess_qawana {{/str}}</h3>
+            <dl class="qawana-info">
+                <dt>{{#str}} colstudent, quizaccess_qawana {{/str}}</dt>
+                <dd>{{fullname}} {{#username}}<span class="qawana-muted">({{username}})</span>{{/username}}<br><span class="qawana-muted">{{email}}</span></dd>
+                <dt>{{#str}} colattempt, quizaccess_qawana {{/str}}</dt>
+                <dd>{{#attemptno}}{{#str}} attemptnumber, quizaccess_qawana, {{attemptno}} {{/str}} · {{/attemptno}}{{state}}</dd>
+                {{#started}}<dt>{{#str}} started, quizaccess_qawana {{/str}}</dt><dd>{{started}}</dd>{{/started}}
+                {{#finished}}<dt>{{#str}} finished, quizaccess_qawana {{/str}}</dt><dd>{{finished}}</dd>{{/finished}}
+                <dt>{{#str}} colgrade, quizaccess_qawana {{/str}}</dt>
+                <dd>{{grade}} {{#annulled}}<span class="badge qawana-badge-annulled">{{#str}} annulledbadge, quizaccess_qawana {{/str}}</span>{{/annulled}}</dd>
+                <dt>{{#str}} risk, quizaccess_qawana {{/str}}</dt>
+                <dd><span class="qawana-risk qawana-count-{{risklevel}}">{{risk}}</span> <span class="qawana-muted">/ 100</span></dd>
+            </dl>
+            {{#reviewurl}}<a class="btn btn-sm btn-outline-secondary" href="{{reviewurl}}">{{{icons.doc}}} {{#str}} viewattempt, quizaccess_qawana {{/str}}</a>{{/reviewurl}}
+        </section>
+
+        <section class="qawana-panel qawana-annul-panel {{#annulled}}is-annulled{{/annulled}}">
+            <h3 class="qawana-panel-title">{{#str}} annulsection, quizaccess_qawana {{/str}}</h3>
+            {{#annulled}}<p class="qawana-annulled-text">{{{icons.ban}}} {{annulledtext}}</p>{{/annulled}}
+            {{^annulled}}<p class="qawana-muted">{{#str}} annulhelp, quizaccess_qawana {{/str}}</p>{{/annulled}}
+            {{#notfinished}}<p class="qawana-muted">{{#str}} annulnotfinished, quizaccess_qawana {{/str}}</p>{{/notfinished}}
+            {{#canannul}}
+                <button type="button" class="btn qawana-btn-danger" data-qawana-open="qawana-annul-dialog">{{{icons.ban}}} {{#str}} annulbutton, quizaccess_qawana {{/str}}</button>
+            {{/canannul}}
+            {{#canrevert}}
+                <button type="button" class="btn qawana-btn-primary" data-qawana-open="qawana-revert-dialog">{{{icons.undo}}} {{#str}} revertbutton, quizaccess_qawana {{/str}}</button>
+            {{/canrevert}}
+
+            {{#hashistory}}
+            <h4 class="qawana-history-title">{{#str}} history, quizaccess_qawana {{/str}}</h4>
+            <ol class="qawana-history">
+                {{#history}}
+                <li class="{{#annul}}is-annul{{/annul}}{{^annul}}is-revert{{/annul}}">
+                    <div class="qawana-history-head"><strong>{{action}}</strong> · {{grade}}</div>
+                    <div class="qawana-muted">{{actor}} · {{time}}</div>
+                    <div class="qawana-history-reason">{{{reason}}}</div>
+                </li>
+                {{/history}}
+            </ol>
+            {{/hashistory}}
+        </section>
+    </div>
+
+    <h3 class="qawana-incidents-title">{{{icons.alert}}} {{#str}} incidentscount, quizaccess_qawana, {{count}} {{/str}}</h3>
+    {{#hascards}}
+    <div class="qawana-cards">
+        {{#cards}}
+        <article class="qawana-card qawana-card-{{level}}">
+            <header class="qawana-card-head">
+                <span>{{name}}</span>
+                <span class="qawana-card-sev">{{severity}}</span>
+            </header>
+            {{#cameraurl}}
+                <a class="qawana-card-img" href="{{cameraurl}}" target="_blank" rel="noopener">
+                    <img src="{{cameraurl}}" alt="{{#str}} evidencecamera, quizaccess_qawana, {{number}} {{/str}}" loading="lazy">
+                </a>
+            {{/cameraurl}}
+            {{^cameraurl}}{{#screenurl}}
+                <a class="qawana-card-img" href="{{screenurl}}" target="_blank" rel="noopener">
+                    <img src="{{screenurl}}" alt="{{#str}} evidencescreen, quizaccess_qawana, {{number}} {{/str}}" loading="lazy">
+                </a>
+            {{/screenurl}}{{/cameraurl}}
+            {{#noimage}}<div class="qawana-card-noimg">{{{icons.camera}}}<span>{{imagetext}}</span></div>{{/noimage}}
+            <div class="qawana-card-body">
+                <p>{{description}}</p>
+                {{#cameraurl}}{{#screenurl}}
+                    <a class="qawana-card-link" href="{{screenurl}}" target="_blank" rel="noopener">{{{icons.screen}}} {{#str}} viewscreenshot, quizaccess_qawana {{/str}}</a>
+                {{/screenurl}}{{/cameraurl}}
+            </div>
+            <footer class="qawana-card-foot">{{{icons.clock}}} {{time}} <span class="qawana-card-num">#{{number}}</span></footer>
+        </article>
+        {{/cards}}
+    </div>
+    {{/hascards}}
+    {{^hascards}}{{^error}}<div class="qawana-empty">{{#str}} noincidents, quizaccess_qawana {{/str}}</div>{{/error}}{{/hascards}}
+
+    {{#canannul}}
+    <dialog id="qawana-annul-dialog" class="qawana-dialog" aria-labelledby="qawana-annul-title">
+        <form method="post" action="{{action}}">
+            <input type="hidden" name="sesskey" value="{{sesskey}}">
+            <input type="hidden" name="cmid" value="{{cmid}}">
+            <input type="hidden" name="attemptid" value="{{attemptid}}">
+            <input type="hidden" name="op" value="annul">
+            <h3 id="qawana-annul-title">{{{icons.ban}}} {{#str}} annultitle, quizaccess_qawana {{/str}}</h3>
+            <p class="qawana-muted">{{#str}} annulintro, quizaccess_qawana, {{fullname}} {{/str}}</p>
+            <label for="qawana-annul-reason">{{#str}} annulreason, quizaccess_qawana {{/str}} <span class="text-danger">*</span></label>
+            <textarea id="qawana-annul-reason" name="reason" class="form-control" rows="4" required minlength="5"
+                      placeholder="{{#str}} annulreasonplaceholder, quizaccess_qawana {{/str}}"></textarea>
+            <label for="qawana-annul-grade">{{#str}} annulgrade, quizaccess_qawana, {{maxgradelabel}} {{/str}}</label>
+            <input id="qawana-annul-grade" name="grade" class="form-control qawana-grade-input" type="number"
+                   value="0" min="0" max="{{maxgrade}}" step="{{step}}" required>
+            <div class="qawana-dialog-actions">
+                <button type="submit" formmethod="dialog" formnovalidate class="btn btn-secondary">{{#str}} cancel {{/str}}</button>
+                <button type="submit" class="btn qawana-btn-danger">{{#str}} accept, quizaccess_qawana {{/str}}</button>
+            </div>
+        </form>
+    </dialog>
+    {{/canannul}}
+
+    {{#canrevert}}
+    <dialog id="qawana-revert-dialog" class="qawana-dialog" aria-labelledby="qawana-revert-title">
+        <form method="post" action="{{action}}">
+            <input type="hidden" name="sesskey" value="{{sesskey}}">
+            <input type="hidden" name="cmid" value="{{cmid}}">
+            <input type="hidden" name="attemptid" value="{{attemptid}}">
+            <input type="hidden" name="op" value="revert">
+            <h3 id="qawana-revert-title">{{{icons.undo}}} {{#str}} reverttitle, quizaccess_qawana {{/str}}</h3>
+            <p class="qawana-muted">{{#str}} revertintro, quizaccess_qawana, {{originalgrade}} {{/str}}</p>
+            <label for="qawana-revert-reason">{{#str}} revertreason, quizaccess_qawana {{/str}} <span class="text-danger">*</span></label>
+            <textarea id="qawana-revert-reason" name="reason" class="form-control" rows="4" required minlength="5"
+                      placeholder="{{#str}} revertreasonplaceholder, quizaccess_qawana {{/str}}"></textarea>
+            <div class="qawana-dialog-actions">
+                <button type="submit" formmethod="dialog" formnovalidate class="btn btn-secondary">{{#str}} cancel {{/str}}</button>
+                <button type="submit" class="btn qawana-btn-primary">{{#str}} accept, quizaccess_qawana {{/str}}</button>
+            </div>
+        </form>
+    </dialog>
+    {{/canrevert}}
+</div>

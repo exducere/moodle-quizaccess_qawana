@@ -118,6 +118,31 @@ class api_client {
     }
 
     /**
+     * Sesiones de Qawana de un cuestionario, con sus incidencias contadas.
+     *
+     * @param int $quizid
+     * @return \stdClass[] session_id, moodle_user_id, attempt_id, status, first_event_at, last_event_at,
+     *     incident_count, serious, minor, risk, incident_types, evidence_count
+     */
+    public function get_quiz_sessions(int $quizid): array {
+        return $this->request('GET', '/v1/sites/me/quizzes/' . $quizid . '/sessions')->sessions ?? [];
+    }
+
+    /**
+     * Imagen de evidencia (JPEG) guardada en el SaaS.
+     *
+     * @param string $evidenceid
+     * @return string bytes del JPEG
+     */
+    public function get_evidence(string $evidenceid): string {
+        [$status, $raw] = $this->send('GET', '/v1/evidence/' . rawurlencode($evidenceid), null, true, 30);
+        if ($status !== 200 || strncmp($raw, "\xFF\xD8", 2) !== 0) {
+            throw new \moodle_exception('evidencenotfound', 'quizaccess_qawana');
+        }
+        return $raw;
+    }
+
+    /**
      * Petición JSON al SaaS.
      *
      * @param string $method
@@ -127,6 +152,26 @@ class api_client {
      * @return \stdClass
      */
     private function request(string $method, string $path, ?array $body = null, bool $auth = true): \stdClass {
+        [$status, $raw, $errno] = $this->send($method, $path, $body, $auth);
+        $data = json_decode((string) $raw);
+        if ($errno || $status < 200 || $status >= 300 || !is_object($data)) {
+            $detail = is_object($data) && isset($data->detail) ? $data->detail : ('HTTP ' . $status);
+            throw new \moodle_exception('apierror', 'quizaccess_qawana', '', s($detail));
+        }
+        return $data;
+    }
+
+    /**
+     * Petición HTTP al SaaS.
+     *
+     * @param string $method
+     * @param string $path
+     * @param array|null $body
+     * @param bool $auth Añadir las credenciales del sitio.
+     * @param int $timeout segundos
+     * @return array [código HTTP, cuerpo, errno de curl]
+     */
+    private function send(string $method, string $path, ?array $body, bool $auth, int $timeout = 15): array {
         global $CFG;
         require_once($CFG->libdir . '/filelib.php');
 
@@ -143,18 +188,12 @@ class api_client {
 
         $curl = new \curl();
         $curl->setHeader($headers);
-        $options = ['CURLOPT_TIMEOUT' => 15, 'CURLOPT_CONNECTTIMEOUT' => 5];
+        $options = ['CURLOPT_TIMEOUT' => $timeout, 'CURLOPT_CONNECTTIMEOUT' => 5];
         $url = $this->baseurl . $path;
         $raw = $method === 'POST'
             ? $curl->post($url, json_encode($body ?? new \stdClass()), $options)
             : $curl->get($url, [], $options);
 
-        $status = (int) ($curl->get_info()['http_code'] ?? 0);
-        $data = json_decode((string) $raw);
-        if ($curl->get_errno() || $status < 200 || $status >= 300 || !is_object($data)) {
-            $detail = is_object($data) && isset($data->detail) ? $data->detail : ('HTTP ' . $status);
-            throw new \moodle_exception('apierror', 'quizaccess_qawana', '', s($detail));
-        }
-        return $data;
+        return [(int) ($curl->get_info()['http_code'] ?? 0), (string) $raw, (int) $curl->get_errno()];
     }
 }
