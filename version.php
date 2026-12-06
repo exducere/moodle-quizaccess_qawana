@@ -25,8 +25,8 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'quizaccess_qawana';
-$plugin->version   = 2026120601;
+$plugin->version   = 2026120602;
 $plugin->requires  = 2024100700; // Moodle 4.5 LTS (PHP 8.1+).
 $plugin->supported = [405, 503]; // Probado en 5.3.2 (código en public/ desde 5.1).
 $plugin->maturity  = MATURITY_ALPHA;
-$plugin->release   = '0.6.0';
+$plugin->release   = '0.6.1';

@@ -94,6 +94,22 @@
         </section>
     </div>
 
+    <section class="qawana-panel qawana-space">
+        <h3 class="qawana-panel-title">{{#str}} spacesection, quizaccess_qawana {{/str}}</h3>
+        {{#hasspace}}
+        <p class="qawana-muted">{{#str}} spacehelp, quizaccess_qawana, {{spacetime}} {{/str}}</p>
+        <div class="qawana-space-grid">
+            {{#spacephotos}}
+            <a class="qawana-space-photo" href="{{url}}" target="_blank" rel="noopener">
+                <img src="{{url}}" alt="{{label}}" loading="lazy">
+                <span>{{label}}</span>
+            </a>
+            {{/spacephotos}}
+        </div>
+        {{/hasspace}}
+        {{#nospace}}<p class="qawana-muted">{{#str}} spacenone, quizaccess_qawana {{/str}}</p>{{/nospace}}
+    </section>
+
     <h3 class="qawana-incidents-title">{{{icons.alert}}} {{#str}} incidentscount, quizaccess_qawana, {{count}} {{/str}}</h3>
     {{#hascards}}
     <div class="qawana-cards">

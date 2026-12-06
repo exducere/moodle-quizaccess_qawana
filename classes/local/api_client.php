@@ -143,6 +143,22 @@ class api_client {
     }
 
     /**
+     * Foto del espacio del examen de una sesión (frente, atrás, izquierda o derecha).
+     *
+     * @param string $sessionid
+     * @param string $side
+     * @return string JPEG
+     */
+    public function get_environment(string $sessionid, string $side): string {
+        [$status, $raw] = $this->send('GET', '/v1/exam-sessions/' . rawurlencode($sessionid) . '/environment/'
+            . rawurlencode($side), null, true, 30);
+        if ($status !== 200 || strncmp($raw, "\xFF\xD8", 2) !== 0) {
+            throw new \moodle_exception('environmentnotfound', 'quizaccess_qawana');
+        }
+        return $raw;
+    }
+
+    /**
      * Petición JSON al SaaS.
      *
      * @param string $method

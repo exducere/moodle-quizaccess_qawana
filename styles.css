@@ -439,3 +439,11 @@
 .qawana-report .btn.qawana-btn-danger:hover,
 .qawana-dialog .btn.qawana-btn-danger:hover { background-color: #b53434; border-color: #b53434; }
 .qawana-report .btn.qawana-btn-incidents { --bs-btn-border-color: #e7a3a3; --bs-btn-color: #a02c2c; border-color: #e7a3a3; }
+
+/* Espacio del examen (fotos de cada intento) */
+.qawana-space { margin: 0 0 1.25rem; }
+.qawana-space-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; }
+.qawana-space-photo { display: flex; flex-direction: column; gap: .35rem; color: inherit; text-decoration: none; }
+.qawana-space-photo img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: .5rem; border: 1px solid #dfe6ec; background: #f3f6f9; }
+.qawana-space-photo span { font-size: .85rem; color: #5f6680; }
+@media (max-width: 768px) { .qawana-space-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

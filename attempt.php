@@ -118,6 +118,32 @@ foreach ($row->sessions ?? [] as $s) {
 }
 $risk = $row->risk ?? 0;
 
+// Espacio del examen: el rostro y el documento se registran una vez por estudiante, pero el
+// espacio se fotografía en cada examen. Se muestran las fotos de la sesión de este intento.
+$space = null;
+foreach ($row->sessions ?? [] as $s) {
+    try {
+        $rep = $report->session_report($s->session_id);
+    } catch (moodle_exception $e) {
+        continue;
+    }
+    foreach ($rep->events ?? [] as $ev) {
+        if (($ev->type ?? '') === 'environment_photos' && (!$space || $ev->occurred_at > $space->at)) {
+            $space = (object) ['at' => (int) $ev->occurred_at, 'session' => $s->session_id];
+        }
+    }
+}
+$spacephotos = [];
+if ($space) {
+    foreach (['front', 'back', 'left', 'right'] as $side) {
+        $spacephotos[] = [
+            'label' => get_string('space_' . $side, 'quizaccess_qawana'),
+            'url' => (new moodle_url('/mod/quiz/accessrule/qawana/environment.php',
+                ['cmid' => $cmid, 'session' => $space->session, 'side' => $side]))->out(false),
+        ];
+    }
+}
+
 $data = [
     'icons' => array_combine(array_keys(ui::ICONS), array_map([ui::class, 'icon'], array_keys(ui::ICONS))),
     'title' => get_string('attemptheading', 'quizaccess_qawana', $user ? fullname($user) : '-'),
@@ -163,6 +189,10 @@ $data = [
     'originalgrade' => ($active || $held) ? ui::grade($quiz, $earned) : null,
     'history' => $history,
     'hashistory' => !empty($history),
+    'hasspace' => !empty($spacephotos),
+    'spacephotos' => $spacephotos,
+    'spacetime' => $space ? userdate($space->at, get_string('strftimedatetimeshort', 'core_langconfig')) : null,
+    'nospace' => empty($spacephotos) && !empty($row->sessions),
 ];
 
 $PAGE->requires->js_call_amd('quizaccess_qawana/attempt', 'init');
