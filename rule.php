@@ -48,24 +48,57 @@ class quizaccess_qawana extends access_rule_base {
     }
 
     /**
-     * Opción en el formulario de ajustes del cuestionario.
+     * Sección propia «Qawana Proctoring» en los ajustes del cuestionario (como la de Safe Exam
+     * Browser), con todas las opciones de Qawana del cuestionario.
      *
      * @param mod_quiz_mod_form $quizform
      * @param MoodleQuickForm $mform
      */
     public static function add_settings_form_fields(mod_quiz_mod_form $quizform, MoodleQuickForm $mform) {
-        $mform->addElement('selectyesno', 'qawanarequired', get_string('qawanarequired', 'quizaccess_qawana'));
+        global $DB;
+        // Los elementos se insertan antes de «Restricciones extra sobre los intentos», donde Moodle
+        // pone las reglas de acceso, para que queden en su propia sección plegable.
+        $before = $mform->elementExists('security') ? 'security' : null;
+        $add = function (HTML_QuickForm_element $el) use ($mform, $before) {
+            return $before ? $mform->insertElementBefore($el, $before) : $mform->addElement($el);
+        };
+        $add($mform->createElement('header', 'qawanaheader', get_string('qawanaheader', 'quizaccess_qawana')));
+        $add($mform->createElement('static', 'qawanaintro', '',
+            html_writer::div(get_string('qawanaheader_intro', 'quizaccess_qawana'), 'text-muted')));
+
+        $add($mform->createElement('selectyesno', 'qawanarequired', get_string('qawanarequired', 'quizaccess_qawana')));
         $mform->addHelpButton('qawanarequired', 'qawanarequired', 'quizaccess_qawana');
         $mform->setDefault('qawanarequired', 0);
 
-        $mform->addElement('select', 'qawanaincidentpolicy', get_string('incidentpolicy', 'quizaccess_qawana'), [
+        $add($mform->createElement('select', 'qawanaincidentpolicy', get_string('incidentpolicy', 'quizaccess_qawana'), [
             \quizaccess_qawana\local\review::POLICY_HOLD => get_string('incidentpolicy_hold', 'quizaccess_qawana'),
             \quizaccess_qawana\local\review::POLICY_ANNUL => get_string('incidentpolicy_annul', 'quizaccess_qawana'),
             \quizaccess_qawana\local\review::POLICY_NONE => get_string('incidentpolicy_none', 'quizaccess_qawana'),
-        ]);
+        ]));
         $mform->addHelpButton('qawanaincidentpolicy', 'incidentpolicy', 'quizaccess_qawana');
         $mform->setDefault('qawanaincidentpolicy', \quizaccess_qawana\local\review::POLICY_HOLD);
         $mform->hideIf('qawanaincidentpolicy', 'qawanarequired', 'eq', 0);
+
+        // Accesos directos: reporte del cuestionario (si ya existe) y ajustes generales del sitio.
+        $links = [];
+        $cm = $quizform->get_coursemodule();
+        if ($cm && has_capability('quizaccess/qawana:viewreports', context_module::instance($cm->id))) {
+            $links[] = html_writer::link(new moodle_url('/mod/quiz/accessrule/qawana/report.php', ['cmid' => $cm->id]),
+                get_string('reportbutton', 'quizaccess_qawana'));
+        }
+        if (has_capability('moodle/site:config', context_system::instance())) {
+            $links[] = html_writer::link(new moodle_url('/admin/settings.php', ['section' => 'modsettingsquizcatqawana']),
+                get_string('qawanasitesettings', 'quizaccess_qawana'));
+        }
+        if ($links) {
+            $add($mform->createElement('static', 'qawanalinks', '', implode(' · ', $links)));
+        }
+
+        // Abierta si el cuestionario ya usa Qawana.
+        $instance = $quizform->get_instance();
+        if ($instance && $DB->get_field('quizaccess_qawana', 'required', ['quizid' => $instance])) {
+            $mform->setExpanded('qawanaheader', true);
+        }
     }
 
     /**

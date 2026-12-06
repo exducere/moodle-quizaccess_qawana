@@ -72,8 +72,9 @@ estudiante sigue siendo la de su mejor intento no anulado.
 
 ## Nota retenida por incidencias y fotos en Moodle (0.6.0)
 
-- **Ajuste por cuestionario** «Si el intento tiene incidencias» (junto a «Exigir la app
-  Qawana»): *Retener la calificación hasta revisar* (por omisión), *Anular el examen
+- **Sección «Qawana Proctoring»** en los ajustes del cuestionario (0.6.2, plegable como la de
+  Safe Exam Browser) con todas las opciones de Qawana: «Exigir la app Qawana» y «Si el intento
+  tiene incidencias»: *Retener la calificación hasta revisar* (por omisión), *Anular el examen
   (nota 0)* o *Ninguna acción automática*.
 - Al terminar el intento la nota queda **retenida** (el estudiante ve «Sin calificar»).
   La tarea programada `process_attempts` (cada 2 minutos) consulta Qawana: sin
