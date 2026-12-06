@@ -47,6 +47,7 @@ class provider implements
         $collection->add_external_location_link('qawana', [
             'userid' => 'privacy:metadata:qawana:userid',
             'quizid' => 'privacy:metadata:qawana:quizid',
+            'hardware' => 'privacy:metadata:qawana:hardware',
         ], 'privacy:metadata:qawana');
         $collection->add_database_table('quizaccess_qawana_launch', [
             'userid' => 'privacy:metadata:launch:userid',

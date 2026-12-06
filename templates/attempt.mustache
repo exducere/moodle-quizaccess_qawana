@@ -110,6 +110,16 @@
         {{#nospace}}<p class="qawana-muted">{{#str}} spacenone, quizaccess_qawana {{/str}}</p>{{/nospace}}
     </section>
 
+    {{#hashardware}}
+    <section class="qawana-panel qawana-hardware">
+        <h3 class="qawana-panel-title">{{#str}} hardwaresection, quizaccess_qawana {{/str}}</h3>
+        <p class="qawana-muted">{{#str}} hardwarehelp, quizaccess_qawana {{/str}}</p>
+        <dl class="qawana-info">
+            {{#hardware}}<dt>{{label}}</dt><dd>{{value}}</dd>{{/hardware}}
+        </dl>
+    </section>
+    {{/hashardware}}
+
     <h3 class="qawana-incidents-title">{{{icons.alert}}} {{#str}} incidentscount, quizaccess_qawana, {{count}} {{/str}}</h3>
     {{#hascards}}
     <div class="qawana-cards">

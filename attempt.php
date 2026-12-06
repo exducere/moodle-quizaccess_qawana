@@ -121,11 +121,18 @@ $risk = $row->risk ?? 0;
 // Espacio del examen: el rostro y el documento se registran una vez por estudiante, pero el
 // espacio se fotografía en cada examen. Se muestran las fotos de la sesión de este intento.
 $space = null;
+$hardware = null;
+$hardwareat = 0;
 foreach ($row->sessions ?? [] as $s) {
     try {
         $rep = $report->session_report($s->session_id);
     } catch (moodle_exception $e) {
         continue;
+    }
+    // Equipo del intento: el de la sesión más reciente que lo tenga.
+    if (!empty($rep->hardware) && (int) ($rep->created_at ?? 0) >= $hardwareat) {
+        $hardware = $rep->hardware;
+        $hardwareat = (int) ($rep->created_at ?? 0);
     }
     foreach ($rep->events ?? [] as $ev) {
         if (($ev->type ?? '') === 'environment_photos' && (!$space || $ev->occurred_at > $space->at)) {
@@ -193,6 +200,9 @@ $data = [
     'spacephotos' => $spacephotos,
     'spacetime' => $space ? userdate($space->at, get_string('strftimedatetimeshort', 'core_langconfig')) : null,
     'nospace' => empty($spacephotos) && !empty($row->sessions),
+    'hardware' => quizaccess_qawana\local\hardware::rows($hardware),
+    'hashardware' => $hardware !== null,
+    'nohardware' => $hardware === null && !empty($row->sessions),
 ];
 
 $PAGE->requires->js_call_amd('quizaccess_qawana/attempt', 'init');
