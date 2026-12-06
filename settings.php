@@ -47,5 +47,5 @@ if ($hassiteconfig) {
         get_string('appearance', 'quizaccess_qawana'), get_string('appearance_desc', 'quizaccess_qawana')));
     $settings->add(new admin_setting_configtext('quizaccess_qawana/downloadurl',
         get_string('downloadurl', 'quizaccess_qawana'), get_string('downloadurl_desc', 'quizaccess_qawana'),
-        'https://kawana.app/', PARAM_URL));
+        'https://download.qawana.app/', PARAM_URL));
 }

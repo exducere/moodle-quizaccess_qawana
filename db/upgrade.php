@@ -101,5 +101,15 @@ function xmldb_quizaccess_qawana_upgrade($oldversion) {
         }
         upgrade_plugin_savepoint(true, 2026120601, 'quizaccess', 'qawana');
     }
+    if ($oldversion < 2026120607) {
+        // Casen (2026-12-06): el instalador se descarga de https://download.qawana.app/.
+        // Sólo se cambian los valores por omisión anteriores; una URL propia de la institución se respeta.
+        $current = strtolower(rtrim(trim((string) get_config('quizaccess_qawana', 'downloadurl')), '/'));
+        $old = ['', 'https://kawana.app', 'http://kawana.app', 'https://qawana.app', 'https://dashboard.qawana.app/descargar'];
+        if (in_array($current, $old, true)) {
+            set_config('downloadurl', 'https://download.qawana.app/', 'quizaccess_qawana');
+        }
+        upgrade_plugin_savepoint(true, 2026120607, 'quizaccess', 'qawana');
+    }
     return true;
 }
