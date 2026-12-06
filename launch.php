@@ -38,7 +38,11 @@ $cmid = required_param('cmid', PARAM_INT);
 [$course, $cm] = get_course_and_cm_from_cmid($cmid, 'quiz');
 require_login($course, false, $cm);
 $context = context_module::instance($cm->id);
-require_capability('mod/quiz:attempt', $context);
+// Estudiantes (rendir) o docentes y administradores (vista previa).
+if (!launcher::can_launch($context, (int) $USER->id)) {
+    require_capability('mod/quiz:attempt', $context);
+}
+$preview = launcher::is_preview($context, (int) $USER->id);
 
 $PAGE->set_url(new moodle_url('/mod/quiz/accessrule/qawana/launch.php', ['cmid' => $cmid]));
 $PAGE->set_context($context);
@@ -55,12 +59,13 @@ $data = [
     'logo' => $OUTPUT->image_url('logo', 'quizaccess_qawana')->out(false),
     'quizname' => format_string($cm->name),
     'downloadurl' => trim((string) get_config('quizaccess_qawana', 'downloadurl')),
+    'preview' => $preview,
 ];
 
 if (!data_submitted() || !confirm_sesskey()) {
     // GET: un enlace o una precarga no crean lanzamientos; hace falta pulsar.
     $data['generateform'] = quizaccess_qawana::launch_button($cmid,
-        get_string('generatecode', 'quizaccess_qawana'), 'btn btn-primary qawana-btn');
+        get_string($preview ? 'previewgenerate' : 'generatecode', 'quizaccess_qawana'), 'btn btn-primary qawana-btn');
 } else {
     $launch = launcher::create($cm, (int) $USER->id);
     $data['code'] = $launch->code;

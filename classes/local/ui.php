@@ -72,6 +72,34 @@ class ui {
     }
 
     /**
+     * Fecha del computador incorrecta (app 2026-12-06): cuánto y en qué sentido.
+     *
+     * @param \stdClass $d detalles del evento clock_skew
+     * @return string
+     */
+    private static function clock_skew_description(\stdClass $d): string {
+        $span = function(int $ms): string {
+            $s = (int) round(abs($ms) / 1000);
+            return $s >= 60 ? format_time($s) : $s . ' s';
+        };
+        $time = fn($iso) => $iso ? userdate(strtotime($iso), get_string('strftimedatetimeshort', 'core_langconfig')) : '-';
+        if (!empty($d->lms_only)) {
+            return get_string('incidentdesc_clock_skew_lms', 'quizaccess_qawana',
+                (object) ['offset' => $span((int) ($d->moodle_vs_saas_ms ?? 0))]);
+        }
+        $ms = (int) (($d->phase ?? '') === 'changed' ? ($d->changed_by_ms ?? $d->offset_ms) : $d->offset_ms);
+        $offset = ($ms > 0 ? '+' : '-') . $span($ms);
+        if (($d->phase ?? '') === 'changed') {
+            return get_string('incidentdesc_clock_skew_changed', 'quizaccess_qawana', (object) ['offset' => $offset]);
+        }
+        return get_string('incidentdesc_clock_skew', 'quizaccess_qawana', (object) [
+            'computer' => $time($d->computer_time ?? null),
+            'reference' => $time($d->reference_time ?? null),
+            'offset' => $offset,
+        ]);
+    }
+
+    /**
      * Descripción de una incidencia para el docente.
      *
      * @param \stdClass $incident fila de report::incidents()
@@ -83,6 +111,8 @@ class ui {
         if ($incident->type === 'forbidden_object' && !empty($d->objects)) {
             $names = array_map(fn($o) => s($o->name ?? ''), (array) $d->objects);
             $text = get_string('incidentdesc_forbidden_object_named', 'quizaccess_qawana', implode(', ', $names));
+        } else if ($incident->type === 'clock_skew' && isset($d->offset_ms)) {
+            $text = self::clock_skew_description($d);
         } else if ($incident->type === 'liveness_challenge' && !empty($d->gesture)) {
             $text = get_string('incidentdesc_liveness_challenge', 'quizaccess_qawana');
         } else if ($sm->string_exists('incidentdesc_' . $incident->type, 'quizaccess_qawana')) {

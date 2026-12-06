@@ -77,15 +77,18 @@ class api_client {
      * @param int $cmid
      * @param string $launchref Id aleatorio de la fila local; vuelve en el token de entrada.
      * @param string $attempturl
+     * @param bool $preview vista previa de un docente (no cuenta en reportes del SaaS)
      * @return \stdClass session_id, launch_id, launch_token, launch_url, token_expires_at, code, code_expires_at
      */
-    public function create_launch(int $userid, int $quizid, int $cmid, string $launchref, string $attempturl): \stdClass {
+    public function create_launch(int $userid, int $quizid, int $cmid, string $launchref, string $attempturl,
+            bool $preview = false): \stdClass {
         return $this->request('POST', '/v1/launches', [
             'moodle_user_id' => $userid,
             'quiz_id' => $quizid,
             'cmid' => $cmid,
             'launch_ref' => $launchref,
             'attempt_url' => $attempturl,
+            'preview' => $preview,
         ]);
     }
 

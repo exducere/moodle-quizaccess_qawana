@@ -102,6 +102,7 @@ foreach (array_slice($filtered, $pagenum * $perpage, $perpage) as $r) {
             ? ui::grade($quiz, $grade) : '-',
         'annulled' => ($r->annul->action ?? '') === quizaccess_qawana\local\annulment::ANNUL,
         'held' => ($r->annul->action ?? '') === quizaccess_qawana\local\annulment::HOLD,
+        'preview' => !empty($r->preview),
         'date' => userdate($r->time, get_string('strftimedatetimeshort', 'core_langconfig')),
         'detailurl' => $attempt ? (new moodle_url('/mod/quiz/accessrule/qawana/attempt.php',
             ['cmid' => $cmid, 'attemptid' => $attempt->id]))->out(false)

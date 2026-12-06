@@ -125,6 +125,23 @@
 }
 .qawana-icon { flex: none; vertical-align: -3px; }
 
+/* Botón «Previsualizar con Qawana» (docentes y administradores). */
+.path-mod-quiz .quizinfo .qawana-preview,
+.qawana-preview { text-align: left; margin: .25rem 0; }
+.qawana-preview .qawana-small { margin-top: .35rem; max-width: 46rem; }
+.path-mod-quiz .quizinfo .qawana-preview-btn,
+.qawana-preview-btn {
+    background: #35a8e0;
+    border-color: #35a8e0;
+    color: #fff;
+    font-family: Poppins, var(--bs-body-font-family, system-ui), sans-serif;
+    font-weight: 500;
+    border-radius: 8px;
+    padding: .5rem 1rem;
+}
+.qawana-preview-btn:hover,
+.qawana-preview-btn:focus { background: #2b2f4b; border-color: #2b2f4b; color: #fff; }
+
 /* Reporte y detalle del intento (templates/report.mustache, templates/attempt.mustache). */
 .qawana-report {
     --qw-navy: #2b2f4b;
@@ -287,6 +304,7 @@
 .qawana-actions .btn { white-space: nowrap; justify-content: center; display: inline-flex; align-items: center; gap: .3rem; }
 .qawana-badge-annulled { background: var(--qw-red); color: #fff; }
 .badge.qawana-badge-held { --bs-badge-color: #5a3ea6; background: #ece6fa; color: #5a3ea6; }
+.badge.qawana-badge-preview { --bs-badge-color: #1f6f97; background: #dff1fa; color: #1f6f97; }
 .qawana-badge-info { background: #dff1fa; color: #1f6f97; }
 .qawana-empty {
     background: #fff;

@@ -47,7 +47,7 @@ if ($courses) {
 foreach ($courses as $course) {
     foreach (get_fast_modinfo($course)->get_instances_of('quiz') as $cm) {
         if (!$cm->uservisible || empty($required[$cm->instance])
-                || !has_capability('mod/quiz:attempt', context_module::instance($cm->id))) {
+                || !\quizaccess_qawana\local\launcher::can_launch(context_module::instance($cm->id), (int) $USER->id)) {
             continue;
         }
         $rows[] = [

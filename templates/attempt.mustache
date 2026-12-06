@@ -55,7 +55,8 @@
                 {{#finished}}<dt>{{#str}} finished, quizaccess_qawana {{/str}}</dt><dd>{{finished}}</dd>{{/finished}}
                 <dt>{{#str}} colgrade, quizaccess_qawana {{/str}}</dt>
                 <dd>{{grade}} {{#annulled}}<span class="badge qawana-badge-annulled">{{#str}} annulledbadge, quizaccess_qawana {{/str}}</span>{{/annulled}}
-                    {{#held}}<span class="badge qawana-badge-held">{{#str}} heldbadge, quizaccess_qawana {{/str}}</span>{{/held}}</dd>
+                    {{#held}}<span class="badge qawana-badge-held">{{#str}} heldbadge, quizaccess_qawana {{/str}}</span>{{/held}}
+                    {{#preview}}<span class="badge qawana-badge-preview">{{#str}} previewbadge, quizaccess_qawana {{/str}}</span>{{/preview}}</dd>
                 {{#evidencelabel}}<dt>{{#str}} evidencestored, quizaccess_qawana {{/str}}</dt><dd>{{evidencelabel}}</dd>{{/evidencelabel}}
                 <dt>{{#str}} risk, quizaccess_qawana {{/str}}</dt>
                 <dd><span class="qawana-risk qawana-count-{{risklevel}}">{{risk}}</span> <span class="qawana-muted">/ 100</span></dd>

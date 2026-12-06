@@ -161,6 +161,10 @@ class quizaccess_qawana extends access_rule_base {
         global $USER;
         // Sólo la app Qawana, con el token de servicio web de su lanzamiento.
         if (!launcher::ws_request_allowed((int) $USER->id, (int) $this->quizobj->get_cmid())) {
+            if (launcher::is_preview($this->quizobj->get_context(), (int) $USER->id)) {
+                // El botón de vista previa ya está en la descripción del cuestionario.
+                return get_string('requiresapp', 'quizaccess_qawana');
+            }
             return get_string('requiresapp', 'quizaccess_qawana') . ' ' . self::launch_button($this->quizobj->get_cmid());
         }
         return false;
@@ -199,6 +203,15 @@ class quizaccess_qawana extends access_rule_base {
             $messages[] = html_writer::link($url,
                 \quizaccess_qawana\local\ui::icon('shield') . html_writer::span(get_string('reportbutton', 'quizaccess_qawana')),
                 ['class' => 'btn qawana-report-btn']);
+        }
+        global $USER;
+        if (launcher::is_preview($context, (int) $USER->id)) {
+            // Docentes y administradores: rendir el examen en Qawana como vista previa.
+            $messages[] = html_writer::div(
+                self::launch_button($this->quizobj->get_cmid(), get_string('previewbutton', 'quizaccess_qawana'),
+                    'btn btn-primary qawana-preview-btn') .
+                html_writer::div(get_string('previewbutton_help', 'quizaccess_qawana'), 'qawana-small text-muted mt-1'),
+                'qawana-preview');
         }
         $messages[] = get_string('ruledescription', 'quizaccess_qawana');
         return $messages;

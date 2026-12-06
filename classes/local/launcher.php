@@ -72,11 +72,37 @@ class launcher {
         $record->id = $DB->insert_record(self::TABLE_LAUNCH, $record);
 
         $attempturl = (new \moodle_url('/mod/quiz/view.php', ['id' => $cm->id]))->out(false);
+        $preview = self::is_preview(\context_module::instance($cm->id), $userid);
         $result = ($client ?? new api_client())->create_launch(
-            $userid, (int) $cm->instance, (int) $cm->id, $record->launchref, $attempturl);
+            $userid, (int) $cm->instance, (int) $cm->id, $record->launchref, $attempturl, $preview);
+        $result->preview = $preview;
 
         $DB->set_field(self::TABLE_LAUNCH, 'sessionid', (string) $result->session_id, ['id' => $record->id]);
         return $result;
+    }
+
+    /**
+     * Vista previa: docentes, administradores y demás roles con `mod/quiz:preview`. Es el mismo
+     * criterio de Moodle: sus intentos son de vista previa, no cuentan en calificaciones, y en el
+     * SaaS la sesión queda marcada para no contar en reportes ni analítica.
+     *
+     * @param \context $context contexto del cuestionario
+     * @param int $userid
+     * @return bool
+     */
+    public static function is_preview(\context $context, int $userid): bool {
+        return has_capability('mod/quiz:preview', $context, $userid);
+    }
+
+    /**
+     * Puede abrir el examen en Qawana: rendirlo o previsualizarlo.
+     *
+     * @param \context $context contexto del cuestionario
+     * @param int $userid
+     * @return bool
+     */
+    public static function can_launch(\context $context, int $userid): bool {
+        return has_capability('mod/quiz:attempt', $context, $userid) || self::is_preview($context, $userid);
     }
 
     /**
@@ -251,8 +277,9 @@ class launcher {
             }
             $quiz = $DB->get_record('quiz', ['id' => $qcm->instance],
                 'id, name, timeopen, timeclose, timelimit, attempts', MUST_EXIST);
-            $attempts = $DB->get_records('quiz_attempts', ['quiz' => $quiz->id, 'userid' => $userid, 'preview' => 0],
-                '', 'id, state');
+            $preview = self::is_preview(\context_module::instance($qcm->id), $userid);
+            $attempts = $DB->get_records('quiz_attempts',
+                ['quiz' => $quiz->id, 'userid' => $userid, 'preview' => $preview ? 1 : 0], '', 'id, state');
             $inprogress = count(array_filter($attempts, fn($a) => in_array($a->state, ['inprogress', 'overdue'], true)));
             $out[] = [
                 'cmid' => (int) $qcm->id,
@@ -267,6 +294,7 @@ class launcher {
                 'attemptsused' => count($attempts) - $inprogress,
                 'inprogress' => $inprogress > 0,
                 'launched' => (int) $qcm->id === (int) $launch->cmid,
+                'preview' => $preview,
             ];
         }
         return $out;

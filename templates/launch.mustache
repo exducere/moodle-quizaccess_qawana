@@ -28,7 +28,8 @@
         "launchurl": "qawana://launch?token=abc",
         "downloadurl": "https://example.org/qawana.dmg",
         "generateform": "<form></form>",
-        "againform": "<form></form>"
+        "againform": "<form></form>",
+        "preview": false
     }
 }}
 <div class="qawana-launch">
@@ -39,6 +40,10 @@
             <p>{{#str}} launchintro, quizaccess_qawana {{/str}}</p>
         </div>
     </div>
+
+    {{#preview}}
+    <div class="alert alert-info qawana-preview-notice">{{#str}} previewnotice, quizaccess_qawana {{/str}}</div>
+    {{/preview}}
 
     <ol class="qawana-steps">
         <li class="qawana-step">

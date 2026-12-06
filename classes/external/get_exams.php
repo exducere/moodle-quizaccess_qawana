@@ -73,6 +73,7 @@ class get_exams extends external_api {
                 'attemptsused' => new external_value(PARAM_INT, 'Intentos terminados'),
                 'inprogress' => new external_value(PARAM_BOOL, 'Hay un intento sin terminar'),
                 'launched' => new external_value(PARAM_BOOL, 'Es el examen abierto desde Moodle (el único que se puede rendir)'),
+                'preview' => new external_value(PARAM_BOOL, 'Vista previa de un docente', VALUE_DEFAULT, false),
             ])),
         ]);
     }

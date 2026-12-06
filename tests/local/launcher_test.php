@@ -252,6 +252,40 @@ final class launcher_test extends \advanced_testcase {
             }
         }
     }
+
+    public function test_docente_lanza_vista_previa(): void {
+        global $DB;
+        set_config('apiurl', 'https://saas.test', 'quizaccess_qawana');
+        $course = get_course($this->cm->course);
+        $teacher = $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
+        $context = \context_module::instance($this->cm->id);
+        $DB->insert_record('quizaccess_qawana', (object) ['quizid' => $this->cm->instance, 'required' => 1]);
+
+        $this->assertTrue(launcher::is_preview($context, (int) $teacher->id));
+        $this->assertTrue(launcher::can_launch($context, (int) $teacher->id));
+        $this->assertFalse(launcher::is_preview($context, (int) $this->student->id));
+        $this->assertTrue(launcher::can_launch($context, (int) $this->student->id));
+
+        $client = new class extends api_client {
+            /** @var array[] llamadas recibidas */
+            public array $calls = [];
+            public function create_launch(int $userid, int $quizid, int $cmid, string $launchref, string $attempturl,
+                    bool $preview = false): \stdClass {
+                $this->calls[] = [$userid, $preview];
+                return (object) ['session_id' => 'exs_' . count($this->calls), 'code' => 'QW-AAAA-BBBB'];
+            }
+        };
+        $this->assertTrue(launcher::create($this->cm, (int) $teacher->id, $client)->preview);
+        $this->assertFalse(launcher::create($this->cm, (int) $this->student->id, $client)->preview);
+        $this->assertSame([[(int) $teacher->id, true], [(int) $this->student->id, false]], $client->calls);
+
+        // La lista de exámenes de la app dice que es vista previa.
+        $this->enable_webservices();
+        $launch = $this->launch_row($teacher->id);
+        $access = launcher::issue_ws_token($teacher, $launch);
+        $exams = launcher::exams_for_token($access['wstoken'], (int) $teacher->id);
+        $this->assertTrue($exams[0]['preview']);
+    }
 }
 
 /**

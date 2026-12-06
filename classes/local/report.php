@@ -116,9 +116,12 @@ class report {
                     'evidence_count' => 0,
                     'time' => $attempt ? (int) $attempt->timestart : (int) ($s->first_event_at ?? $s->created_at),
                     'annul' => $attempt ? ($active[$attempt->id] ?? null) : null,
+                    // Vista previa de un docente: se muestra, pero no cuenta en totales ni se anula.
+                    'preview' => !empty($s->preview) || !empty($attempt->preview),
                 ];
             }
             $row = $rows[$key];
+            $row->preview = $row->preview || !empty($s->preview);
             $row->sessions[] = $s;
             $row->incident_count += (int) $s->incident_count;
             $row->serious += (int) $s->serious;
@@ -228,9 +231,10 @@ class report {
      * Totales del cuestionario (sin filtros).
      *
      * @param \stdClass[] $rows
-     * @return array monitored, incidents, withincidents, annulled, held
+     * @return array monitored, incidents, withincidents, annulled, held (sin vistas previas)
      */
     public static function totals(array $rows): array {
+        $rows = array_filter($rows, fn($r) => empty($r->preview));
         return [
             'monitored' => count($rows),
             'incidents' => array_sum(array_column($rows, 'incident_count')),
