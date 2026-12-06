@@ -57,6 +57,15 @@ class quizaccess_qawana extends access_rule_base {
         $mform->addElement('selectyesno', 'qawanarequired', get_string('qawanarequired', 'quizaccess_qawana'));
         $mform->addHelpButton('qawanarequired', 'qawanarequired', 'quizaccess_qawana');
         $mform->setDefault('qawanarequired', 0);
+
+        $mform->addElement('select', 'qawanaincidentpolicy', get_string('incidentpolicy', 'quizaccess_qawana'), [
+            \quizaccess_qawana\local\review::POLICY_HOLD => get_string('incidentpolicy_hold', 'quizaccess_qawana'),
+            \quizaccess_qawana\local\review::POLICY_ANNUL => get_string('incidentpolicy_annul', 'quizaccess_qawana'),
+            \quizaccess_qawana\local\review::POLICY_NONE => get_string('incidentpolicy_none', 'quizaccess_qawana'),
+        ]);
+        $mform->addHelpButton('qawanaincidentpolicy', 'incidentpolicy', 'quizaccess_qawana');
+        $mform->setDefault('qawanaincidentpolicy', \quizaccess_qawana\local\review::POLICY_HOLD);
+        $mform->hideIf('qawanaincidentpolicy', 'qawanarequired', 'eq', 0);
     }
 
     /**
@@ -67,12 +76,19 @@ class quizaccess_qawana extends access_rule_base {
     public static function save_settings($quiz) {
         global $DB;
         $required = empty($quiz->qawanarequired) ? 0 : 1;
+        $policy = \quizaccess_qawana\local\review::POLICY_HOLD;
+        if (isset($quiz->qawanaincidentpolicy)
+                && in_array((int) $quiz->qawanaincidentpolicy, \quizaccess_qawana\local\review::POLICIES, true)) {
+            $policy = (int) $quiz->qawanaincidentpolicy;
+        }
         $existing = $DB->get_record('quizaccess_qawana', ['quizid' => $quiz->id]);
         if ($existing) {
             $existing->required = $required;
+            $existing->incidentpolicy = $policy;
             $DB->update_record('quizaccess_qawana', $existing);
         } else if ($required) {
-            $DB->insert_record('quizaccess_qawana', (object) ['quizid' => $quiz->id, 'required' => 1]);
+            $DB->insert_record('quizaccess_qawana', (object) ['quizid' => $quiz->id, 'required' => 1,
+                'incidentpolicy' => $policy]);
         }
     }
 
@@ -94,7 +110,7 @@ class quizaccess_qawana extends access_rule_base {
      */
     public static function get_settings_sql($quizid) {
         return [
-            'qawana.required AS qawanarequired',
+            'qawana.required AS qawanarequired, qawana.incidentpolicy AS qawanaincidentpolicy',
             'LEFT JOIN {quizaccess_qawana} qawana ON qawana.quizid = quiz.id',
             [],
         ];

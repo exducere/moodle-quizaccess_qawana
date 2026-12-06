@@ -32,9 +32,10 @@ final class annulment_test extends \advanced_testcase {
     /**
      * Cuestionario de 4 preguntas sobre 60 puntos con un intento terminado (3 de 4 correctas = 45).
      *
+     * @param int $policy qué hacer con la nota si hay incidencias (por omisión, nada: estas pruebas son de la anulación manual)
      * @return array [quiz_settings, intento, estudiante, docente]
      */
-    private function quiz_with_attempt(): array {
+    private function quiz_with_attempt(int $policy = review::POLICY_NONE): array {
         global $CFG;
         require_once($CFG->dirroot . '/mod/quiz/locallib.php');
         $gen = $this->getDataGenerator();
@@ -42,7 +43,7 @@ final class annulment_test extends \advanced_testcase {
         $student = $gen->create_and_enrol($course, 'student');
         $teacher = $gen->create_and_enrol($course, 'editingteacher');
         $quiz = $gen->get_plugin_generator('mod_quiz')->create_instance(['course' => $course->id, 'grade' => 60,
-            'sumgrades' => 4, 'qawanarequired' => 1]);
+            'sumgrades' => 4, 'qawanarequired' => 1, 'qawanaincidentpolicy' => $policy]);
         $qgen = $gen->get_plugin_generator('core_question');
         $cat = $qgen->create_question_category(['contextid' => \context_module::instance($quiz->cmid)->id]);
         for ($i = 1; $i <= 4; $i++) {

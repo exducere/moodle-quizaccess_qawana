@@ -54,21 +54,27 @@
                 {{#started}}<dt>{{#str}} started, quizaccess_qawana {{/str}}</dt><dd>{{started}}</dd>{{/started}}
                 {{#finished}}<dt>{{#str}} finished, quizaccess_qawana {{/str}}</dt><dd>{{finished}}</dd>{{/finished}}
                 <dt>{{#str}} colgrade, quizaccess_qawana {{/str}}</dt>
-                <dd>{{grade}} {{#annulled}}<span class="badge qawana-badge-annulled">{{#str}} annulledbadge, quizaccess_qawana {{/str}}</span>{{/annulled}}</dd>
+                <dd>{{grade}} {{#annulled}}<span class="badge qawana-badge-annulled">{{#str}} annulledbadge, quizaccess_qawana {{/str}}</span>{{/annulled}}
+                    {{#held}}<span class="badge qawana-badge-held">{{#str}} heldbadge, quizaccess_qawana {{/str}}</span>{{/held}}</dd>
+                {{#evidencelabel}}<dt>{{#str}} evidencestored, quizaccess_qawana {{/str}}</dt><dd>{{evidencelabel}}</dd>{{/evidencelabel}}
                 <dt>{{#str}} risk, quizaccess_qawana {{/str}}</dt>
                 <dd><span class="qawana-risk qawana-count-{{risklevel}}">{{risk}}</span> <span class="qawana-muted">/ 100</span></dd>
             </dl>
             {{#reviewurl}}<a class="btn btn-sm btn-outline-secondary" href="{{reviewurl}}">{{{icons.doc}}} {{#str}} viewattempt, quizaccess_qawana {{/str}}</a>{{/reviewurl}}
         </section>
 
-        <section class="qawana-panel qawana-annul-panel {{#annulled}}is-annulled{{/annulled}}">
+        <section class="qawana-panel qawana-annul-panel {{#annulled}}is-annulled{{/annulled}} {{#held}}is-held{{/held}}">
             <h3 class="qawana-panel-title">{{#str}} annulsection, quizaccess_qawana {{/str}}</h3>
             {{#annulled}}<p class="qawana-annulled-text">{{{icons.ban}}} {{annulledtext}}</p>{{/annulled}}
-            {{^annulled}}<p class="qawana-muted">{{#str}} annulhelp, quizaccess_qawana {{/str}}</p>{{/annulled}}
+            {{#held}}<p class="qawana-held-text">{{{icons.clock}}} {{heldtext}}</p>{{/held}}
+            {{^annulled}}{{^held}}<p class="qawana-muted">{{#str}} annulhelp, quizaccess_qawana {{/str}}</p>{{/held}}{{/annulled}}
             {{#notfinished}}<p class="qawana-muted">{{#str}} annulnotfinished, quizaccess_qawana {{/str}}</p>{{/notfinished}}
             {{#canannul}}
                 <button type="button" class="btn qawana-btn-danger" data-qawana-open="qawana-annul-dialog">{{{icons.ban}}} {{#str}} annulbutton, quizaccess_qawana {{/str}}</button>
             {{/canannul}}
+            {{#canrelease}}
+                <button type="button" class="btn qawana-btn-primary" data-qawana-open="qawana-release-dialog">{{{icons.check}}} {{#str}} releasebutton, quizaccess_qawana {{/str}}</button>
+            {{/canrelease}}
             {{#canrevert}}
                 <button type="button" class="btn qawana-btn-primary" data-qawana-open="qawana-revert-dialog">{{{icons.undo}}} {{#str}} revertbutton, quizaccess_qawana {{/str}}</button>
             {{/canrevert}}
@@ -77,7 +83,7 @@
             <h4 class="qawana-history-title">{{#str}} history, quizaccess_qawana {{/str}}</h4>
             <ol class="qawana-history">
                 {{#history}}
-                <li class="{{#annul}}is-annul{{/annul}}{{^annul}}is-revert{{/annul}}">
+                <li class="is-{{kind}}">
                     <div class="qawana-history-head"><strong>{{action}}</strong> · {{grade}}</div>
                     <div class="qawana-muted">{{actor}} · {{time}}</div>
                     <div class="qawana-history-reason">{{{reason}}}</div>
@@ -163,4 +169,23 @@
         </form>
     </dialog>
     {{/canrevert}}
+    {{#canrelease}}
+    <dialog id="qawana-release-dialog" class="qawana-dialog" aria-labelledby="qawana-release-title">
+        <form method="post" action="{{action}}">
+            <input type="hidden" name="sesskey" value="{{sesskey}}">
+            <input type="hidden" name="cmid" value="{{cmid}}">
+            <input type="hidden" name="attemptid" value="{{attemptid}}">
+            <input type="hidden" name="op" value="release">
+            <h3 id="qawana-release-title">{{{icons.check}}} {{#str}} releasetitle, quizaccess_qawana {{/str}}</h3>
+            <p class="qawana-muted">{{#str}} releaseintro, quizaccess_qawana, {{originalgrade}} {{/str}}</p>
+            <label for="qawana-release-reason">{{#str}} releasereason, quizaccess_qawana {{/str}} <span class="text-danger">*</span></label>
+            <textarea id="qawana-release-reason" name="reason" class="form-control" rows="4" required minlength="5"
+                      placeholder="{{#str}} releasereasonplaceholder, quizaccess_qawana {{/str}}"></textarea>
+            <div class="qawana-dialog-actions">
+                <button type="submit" formmethod="dialog" formnovalidate class="btn btn-secondary">{{#str}} cancel {{/str}}</button>
+                <button type="submit" class="btn qawana-btn-primary">{{#str}} accept, quizaccess_qawana {{/str}}</button>
+            </div>
+        </form>
+    </dialog>
+    {{/canrelease}}
 </div>

@@ -41,4 +41,13 @@ $tasks = [
         'month' => '*',
         'dayofweek' => '*',
     ],
+    [
+        // Revisión de intentos terminados: publica o retiene la nota y copia las fotos a Moodle.
+        'classname' => '\\quizaccess_qawana\\task\\process_attempts',
+        'minute' => '*/2',
+        'hour' => '*',
+        'day' => '*',
+        'month' => '*',
+        'dayofweek' => '*',
+    ],
 ];

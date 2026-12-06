@@ -98,8 +98,10 @@ foreach (array_slice($filtered, $pagenum * $perpage, $perpage) as $r) {
         'level' => $r->serious > 0 ? 'serious' : ($r->incident_count > 0 ? 'minor' : 'none'),
         'chips' => $chips,
         'more' => max(0, count($r->types) - 3),
-        'grade' => $attempt && $attempt->state === mod_quiz\quiz_attempt::FINISHED ? ui::grade($quiz, $grade) : '-',
-        'annulled' => $r->annul !== null,
+        'grade' => $attempt && $attempt->state === mod_quiz\quiz_attempt::FINISHED && $grade !== null
+            ? ui::grade($quiz, $grade) : '-',
+        'annulled' => ($r->annul->action ?? '') === quizaccess_qawana\local\annulment::ANNUL,
+        'held' => ($r->annul->action ?? '') === quizaccess_qawana\local\annulment::HOLD,
         'date' => userdate($r->time, get_string('strftimedatetimeshort', 'core_langconfig')),
         'detailurl' => $attempt ? (new moodle_url('/mod/quiz/accessrule/qawana/attempt.php',
             ['cmid' => $cmid, 'attemptid' => $attempt->id]))->out(false)
@@ -123,6 +125,7 @@ $data = [
     'cmid' => $cmid,
     'f' => $filters + ['minvalue' => $filters['min'] ?: '', 'attemptvalue' => $filters['attempt'] ?: '',
         'statusannulled' => $filters['status'] === 'annulled', 'statusvalid' => $filters['status'] === 'valid',
+        'statusheld' => $filters['status'] === 'held',
         'sortasc' => $filters['sort'] === 'asc'],
     'filtersopen' => $hasfilters,
     'types' => $types,

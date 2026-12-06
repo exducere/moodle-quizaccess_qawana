@@ -70,6 +70,24 @@ motivo, nota antes y después) y en los registros (eventos `attempt_annulled` y
 vuelve a aplicar. Con método «calificación más alta», la nota final del
 estudiante sigue siendo la de su mejor intento no anulado.
 
+## Nota retenida por incidencias y fotos en Moodle (0.6.0)
+
+- **Ajuste por cuestionario** «Si el intento tiene incidencias» (junto a «Exigir la app
+  Qawana»): *Retener la calificación hasta revisar* (por omisión), *Anular el examen
+  (nota 0)* o *Ninguna acción automática*.
+- Al terminar el intento la nota queda **retenida** (el estudiante ve «Sin calificar»).
+  La tarea programada `process_attempts` (cada 2 minutos) consulta Qawana: sin
+  incidencias publica la nota sola; con incidencias la deja retenida (o anula con 0)
+  hasta que el docente pulse **Publicar calificación** (detalle obligatorio) o
+  **Anular examen** en el detalle del intento. El reporte muestra «Por revisar».
+- Las acciones automáticas quedan en el historial como «Qawana (automático)».
+  La revisión de cada intento está en `quizaccess_qawana_check`.
+- **Fotos en Moodle**: la misma tarea copia cada foto subida a Qawana al
+  almacenamiento de archivos de Moodle (`quizaccess_qawana` / `evidence`, contexto
+  del cuestionario, itemid = intento). `evidence.php` sirve la copia de Moodle y,
+  si aún no está, la descarga y la guarda.
+- Requiere el cron de Moodle activo.
+
 ## Migrar desde quizaccess_kawana
 
 Hasta la 0.3.x el plugin se llamaba `quizaccess_kawana`. Moodle lo trata como

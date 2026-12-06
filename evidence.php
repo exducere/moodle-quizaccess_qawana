@@ -15,9 +15,10 @@
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
- * Imagen de evidencia de una incidencia: se pide al servicio de Qawana con las
- * credenciales del sitio (que nunca llegan al navegador) y sólo para quien puede
- * ver el reporte de este cuestionario.
+ * Imagen de evidencia de una incidencia, sólo para quien puede ver el reporte de
+ * este cuestionario. Se sirve la copia guardada en Moodle; si aún no está, se pide
+ * al servicio de Qawana con las credenciales del sitio (que nunca llegan al
+ * navegador) y se guarda en Moodle.
  *
  * @package    quizaccess_qawana
  * @copyright  2026 Exducere Online
@@ -27,33 +28,47 @@
 require(__DIR__ . '/../../../../config.php');
 
 use quizaccess_qawana\local\api_client;
+use quizaccess_qawana\local\evidence_store;
 use quizaccess_qawana\local\page;
 use quizaccess_qawana\local\report;
 
 $cmid = required_param('cmid', PARAM_INT);
 $sessionid = required_param('session', PARAM_ALPHANUMEXT);
 $evidenceid = required_param('id', PARAM_ALPHANUMEXT);
+$attemptid = optional_param('attemptid', 0, PARAM_INT);
 $quizobj = page::require_quiz($cmid);
+$context = $quizobj->get_context();
 \core\session\manager::write_close();
 
-// La evidencia debe ser de una sesión de este cuestionario.
-$client = new api_client();
-$rep = (new report($quizobj, $client))->session_report($sessionid);
-$found = false;
-foreach ($rep->evidence ?? [] as $ev) {
-    if ($ev->evidence_id === $evidenceid && !empty($ev->uploaded)) {
-        $found = true;
-        break;
+$attempt = $attemptid ? $DB->get_record('quiz_attempts', ['id' => $attemptid, 'quiz' => $quizobj->get_quizid()]) : null;
+$file = $attempt ? evidence_store::get($context, (int) $attempt->id, $evidenceid) : null;
+
+if (!$file) {
+    $client = new api_client();
+    $rep = (new report($quizobj, $client))->session_report($sessionid);
+    $found = false;
+    foreach ($rep->evidence ?? [] as $ev) {
+        if ($ev->evidence_id === $evidenceid && !empty($ev->uploaded)) {
+            $found = true;
+            break;
+        }
+    }
+    if (!$found) {
+        throw new moodle_exception('evidencenotfound', 'quizaccess_qawana');
+    }
+    if ($attempt && (int) ($rep->moodle_user_id ?? $attempt->userid) === (int) $attempt->userid) {
+        // Primera vez que se ve: queda guardada en Moodle junto al intento.
+        $file = evidence_store::fetch($context, $attempt, $evidenceid, $client);
+    } else {
+        $bytes = $client->get_evidence($evidenceid);
+        header('Content-Type: image/jpeg');
+        header('Content-Length: ' . strlen($bytes));
+        header('Cache-Control: private, max-age=3600');
+        header('X-Content-Type-Options: nosniff');
+        header('Content-Disposition: inline; filename="qawana-' . $evidenceid . '.jpg"');
+        echo $bytes;
+        exit;
     }
 }
-if (!$found) {
-    throw new moodle_exception('evidencenotfound', 'quizaccess_qawana');
-}
-$bytes = $client->get_evidence($evidenceid);
 
-header('Content-Type: image/jpeg');
-header('Content-Length: ' . strlen($bytes));
-header('Cache-Control: private, max-age=3600');
-header('X-Content-Type-Options: nosniff');
-header('Content-Disposition: inline; filename="qawana-' . $evidenceid . '.jpg"');
-echo $bytes;
+send_stored_file($file, 3600, 0, false, ['filename' => 'qawana-' . $evidenceid . '.jpg', 'cacheability' => 'private']);

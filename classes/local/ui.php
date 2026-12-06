@@ -33,6 +33,7 @@ class ui {
         'alert' => '<path d="M12 4l9 16H3L12 4z"/><path d="M12 10v4"/><path d="M12 17h.01"/>',
         'user' => '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/>',
         'clock' => '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+        'check' => '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
         'back' => '<path d="M15 6l-6 6 6 6"/>',
         'doc' => '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/>',
         'ban' => '<circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/>',
@@ -121,5 +122,30 @@ class ui {
             return get_string('notyetgraded', 'quiz');
         }
         return quiz_format_grade($quiz, $grade) . ' / ' . quiz_format_grade($quiz, $quiz->grade);
+    }
+
+    /**
+     * Motivo de una acción automática, guardado sin traducir: [[clave]] o [[clave:número]].
+     *
+     * @param string $key cadena de quizaccess_qawana
+     * @param int|null $n
+     * @return string
+     */
+    public static function auto_reason(string $key, ?int $n = null): string {
+        return '[[' . $key . ($n === null ? '' : ':' . $n) . ']]';
+    }
+
+    /**
+     * Texto de un motivo del historial, en el idioma de quien lo lee.
+     *
+     * @param string $reason
+     * @return string HTML
+     */
+    public static function reason(string $reason): string {
+        if (preg_match('/^\[\[([a-z_]+)(?::(\d+))?\]\]$/', $reason, $m)
+                && get_string_manager()->string_exists($m[1], 'quizaccess_qawana')) {
+            return s(get_string($m[1], 'quizaccess_qawana', isset($m[2]) ? (int) $m[2] : null));
+        }
+        return format_text($reason, FORMAT_PLAIN);
     }
 }

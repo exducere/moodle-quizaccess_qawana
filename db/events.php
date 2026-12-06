@@ -30,4 +30,22 @@ $observers = [
         'eventname' => '\mod_quiz\event\attempt_regraded',
         'callback' => '\quizaccess_qawana\local\annulment::on_attempt_regraded',
     ],
+    // Calificar una pregunta a mano también recalcula sumgrades.
+    [
+        'eventname' => '\mod_quiz\event\question_manually_graded',
+        'callback' => '\quizaccess_qawana\local\annulment::on_attempt_regraded',
+    ],
+    // Intento enviado (4.5 lo califica en el acto) y calificado (5.x): revisión con Qawana y nota retenida.
+    [
+        'eventname' => '\mod_quiz\event\attempt_submitted',
+        'callback' => '\quizaccess_qawana\local\review::on_attempt_finished',
+    ],
+    [
+        'eventname' => '\mod_quiz\event\attempt_graded',
+        'callback' => '\quizaccess_qawana\local\review::on_attempt_finished',
+    ],
+    [
+        'eventname' => '\mod_quiz\event\attempt_deleted',
+        'callback' => '\quizaccess_qawana\local\review::on_attempt_deleted',
+    ],
 ];

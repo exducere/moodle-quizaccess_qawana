@@ -184,6 +184,8 @@
 .qawana-total-amber .qawana-total-num { color: #b97f00; }
 .qawana-total-blue { border-top-color: var(--qw-blue); }
 .qawana-total-blue .qawana-total-num { color: #1f86ba; }
+.qawana-total-held { border-top-color: #7c5cc4; }
+.qawana-total-held .qawana-total-num { color: #6a48b8; }
 
 .qawana-filters {
     background: #fff;
@@ -284,6 +286,7 @@
 .qawana-actions { display: flex; flex-direction: column; gap: .35rem; align-items: stretch; min-width: 9.5rem; }
 .qawana-actions .btn { white-space: nowrap; justify-content: center; display: inline-flex; align-items: center; gap: .3rem; }
 .qawana-badge-annulled { background: var(--qw-red); color: #fff; }
+.badge.qawana-badge-held { --bs-badge-color: #5a3ea6; background: #ece6fa; color: #5a3ea6; }
 .qawana-badge-info { background: #dff1fa; color: #1f6f97; }
 .qawana-empty {
     background: #fff;
@@ -319,6 +322,11 @@
 .qawana-history { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: .6rem; }
 .qawana-history li { border-left: 3px solid var(--qw-blue); padding: .2rem 0 .2rem .75rem; }
 .qawana-history li.is-annul { border-left-color: var(--qw-red); }
+.qawana-history li.is-hold { border-left-color: #7c5cc4; }
+.qawana-history li.is-release { border-left-color: var(--qw-green, #2e9e5b); }
+.qawana-annul-panel.is-held { border-top-color: #7c5cc4; background: #fbf9ff; }
+.qawana-held-text { color: #5a3ea6; font-weight: 600; display: flex; gap: .4rem; align-items: center; }
+.qawana-held-text svg { width: 1.1rem; height: 1.1rem; flex: none; }
 .qawana-history-reason { white-space: pre-line; font-size: .9rem; margin-top: .2rem; }
 .qawana-history-reason p { margin: 0; }
 

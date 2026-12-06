@@ -35,7 +35,7 @@ class attempt_annulled extends \core\event\base {
      * @return self
      */
     public static function create_from_row(quiz_settings $quizobj, \stdClass $row): self {
-        return self::create([
+        return self::create(($row->actorid ? [] : ['userid' => 0]) + [
             'context' => $quizobj->get_context(),
             'objectid' => $row->attemptid,
             'relateduserid' => $row->userid,
@@ -72,7 +72,8 @@ class attempt_annulled extends \core\event\base {
      */
     public function get_description() {
         $grade = $this->other['grade'] === null ? '-' : format_float($this->other['grade'], 2);
-        return "El usuario con id '$this->userid' anuló el intento con id '$this->objectid' del usuario con id '$this->relateduserid' y le puso la nota {$grade} (cuestionario con id de módulo '$this->contextinstanceid').";
+        $who = $this->userid ? "El usuario con id '$this->userid'" : 'Qawana (automático)';
+        return "{$who} anuló el intento con id '$this->objectid' del usuario con id '$this->relateduserid' y le puso la nota {$grade} (cuestionario con id de módulo '$this->contextinstanceid').";
     }
 
     /**

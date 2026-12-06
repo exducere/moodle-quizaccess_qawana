@@ -51,18 +51,22 @@ final class report_test extends \advanced_testcase {
         $u2 = $this->getDataGenerator()->create_user(['firstname' => 'Jahir', 'lastname' => 'Guzmán', 'username' => 'jguzman']);
         $rows = [
             (object) ['user' => $u1, 'incident_count' => 5, 'types' => ['face_not_centered' => 3, 'gaze_away' => 2],
-                'time' => 1000, 'attempt' => (object) ['attempt' => 1], 'annul' => (object) ['id' => 1]],
+                'time' => 1000, 'attempt' => (object) ['attempt' => 1], 'annul' => (object) ['id' => 1, 'action' => 'annul']],
             (object) ['user' => $u2, 'incident_count' => 0, 'types' => [], 'time' => 2000,
                 'attempt' => (object) ['attempt' => 2], 'annul' => null],
+            (object) ['user' => $u2, 'incident_count' => 2, 'types' => ['phone_detected' => 2], 'time' => 3000,
+                'attempt' => (object) ['attempt' => 3], 'annul' => (object) ['id' => 2, 'action' => 'hold']],
         ];
-        $this->assertCount(1, report::filter($rows, ['q' => 'guzm']));
-        $this->assertCount(1, report::filter($rows, ['only' => 1]));
+        $this->assertCount(2, report::filter($rows, ['q' => 'guzm']));
+        $this->assertCount(2, report::filter($rows, ['only' => 1]));
         $this->assertCount(1, report::filter($rows, ['type' => 'gaze_away']));
         $this->assertCount(0, report::filter($rows, ['min' => 6]));
         $this->assertCount(1, report::filter($rows, ['attempt' => 2]));
         $this->assertCount(1, report::filter($rows, ['status' => 'annulled']));
+        $this->assertCount(1, report::filter($rows, ['status' => 'held']));
+        $this->assertCount(1, report::filter($rows, ['status' => 'valid']));
         $this->assertSame($u2, report::filter($rows, [])[0]->user);
         $this->assertSame($u1, report::filter($rows, ['sort' => 'asc'])[0]->user);
-        $this->assertSame(['monitored' => 2, 'incidents' => 5, 'withincidents' => 1, 'annulled' => 1], report::totals($rows));
+        $this->assertSame(['monitored' => 3, 'incidents' => 7, 'withincidents' => 2, 'annulled' => 1, 'held' => 1], report::totals($rows));
     }
 }

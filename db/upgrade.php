@@ -67,5 +67,39 @@ function xmldb_quizaccess_qawana_upgrade($oldversion) {
         }
         upgrade_plugin_savepoint(true, 2026120600, 'quizaccess', 'qawana');
     }
+    if ($oldversion < 2026120601) {
+        // Qué hacer con la nota cuando el intento tiene incidencias (por omisión, retenerla
+        // hasta que el docente revise) y revisión automática de cada intento, con copia de
+        // sus fotos en Moodle.
+        global $DB;
+        $dbman = $DB->get_manager();
+        $settings = new xmldb_table('quizaccess_qawana');
+        $field = new xmldb_field('incidentpolicy', XMLDB_TYPE_INTEGER, '2', null, XMLDB_NOTNULL, null, '1', 'required');
+        if (!$dbman->field_exists($settings, $field)) {
+            $dbman->add_field($settings, $field);
+        }
+        $table = new xmldb_table('quizaccess_qawana_check');
+        $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE, null);
+        $table->add_field('quizid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
+        $table->add_field('attemptid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
+        $table->add_field('userid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
+        $table->add_field('status', XMLDB_TYPE_CHAR, '10', null, XMLDB_NOTNULL, null, 'pending');
+        $table->add_field('decision', XMLDB_TYPE_CHAR, '10', null, null, null, null);
+        $table->add_field('incidents', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('evidencetotal', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('evidencestored', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('tries', XMLDB_TYPE_INTEGER, '5', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('lasterror', XMLDB_TYPE_CHAR, '255', null, null, null, null);
+        $table->add_field('timenextcheck', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('timecreated', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
+        $table->add_field('timemodified', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
+        $table->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+        $table->add_index('attemptid', XMLDB_INDEX_UNIQUE, ['attemptid']);
+        $table->add_index('status_next', XMLDB_INDEX_NOTUNIQUE, ['status', 'timenextcheck']);
+        if (!$dbman->table_exists($table)) {
+            $dbman->create_table($table);
+        }
+        upgrade_plugin_savepoint(true, 2026120601, 'quizaccess', 'qawana');
+    }
     return true;
 }

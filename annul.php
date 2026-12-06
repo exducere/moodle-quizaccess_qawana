@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
- * Anula un intento o reversa su anulación (formularios del detalle del intento).
+ * Anula un intento, reversa su anulación o publica su nota retenida (formularios del detalle del intento).
  *
  * @package    quizaccess_qawana
  * @copyright  2026 Exducere Online
@@ -53,6 +53,9 @@ try {
     } else if ($op === annulment::REVERT) {
         annulment::revert($quizobj, $attempt, $reason);
         $message = get_string('reverted', 'quizaccess_qawana');
+    } else if ($op === annulment::RELEASE) {
+        annulment::release($quizobj, $attempt, $reason);
+        $message = get_string('released', 'quizaccess_qawana');
     } else {
         throw new moodle_exception('invalidrequest');
     }

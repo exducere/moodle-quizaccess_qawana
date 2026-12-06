@@ -63,6 +63,12 @@ class provider implements
             'actorid' => 'privacy:metadata:annul:actorid',
             'timecreated' => 'privacy:metadata:annul:timecreated',
         ], 'privacy:metadata:annul');
+        $collection->add_database_table('quizaccess_qawana_check', [
+            'userid' => 'privacy:metadata:check:userid',
+            'attemptid' => 'privacy:metadata:check:attemptid',
+            'incidents' => 'privacy:metadata:check:incidents',
+        ], 'privacy:metadata:check');
+        $collection->add_subsystem_link('core_files', [], 'privacy:metadata:evidencefiles');
         return $collection;
     }
 
@@ -86,6 +92,13 @@ class provider implements
                   JOIN {context} ctx ON ctx.instanceid = cm.id AND ctx.contextlevel = :level
                  WHERE a.userid = :userid OR a.actorid = :actorid";
         $list->add_from_sql($sql, ['level' => CONTEXT_MODULE, 'userid' => $userid, 'actorid' => $userid]);
+        $sql = "SELECT ctx.id
+                  FROM {quizaccess_qawana_check} c
+                  JOIN {course_modules} cm ON cm.instance = c.quizid
+                  JOIN {modules} m ON m.id = cm.module AND m.name = 'quiz'
+                  JOIN {context} ctx ON ctx.instanceid = cm.id AND ctx.contextlevel = :level
+                 WHERE c.userid = :userid";
+        $list->add_from_sql($sql, ['level' => CONTEXT_MODULE, 'userid' => $userid]);
         return $list;
     }
 
@@ -106,7 +119,9 @@ class provider implements
             $userlist->add_from_sql('userid',
                 'SELECT userid FROM {quizaccess_qawana_annul} WHERE quizid = :quizid', ['quizid' => $quizid]);
             $userlist->add_from_sql('actorid',
-                'SELECT actorid FROM {quizaccess_qawana_annul} WHERE quizid = :quizid', ['quizid' => $quizid]);
+                'SELECT actorid FROM {quizaccess_qawana_annul} WHERE quizid = :quizid AND actorid > 0', ['quizid' => $quizid]);
+            $userlist->add_from_sql('userid',
+                'SELECT userid FROM {quizaccess_qawana_check} WHERE quizid = :quizid', ['quizid' => $quizid]);
         }
     }
 
@@ -141,8 +156,14 @@ class provider implements
                 ['userid' => $userid, 'cmid' => $context->instanceid], 'timecreated');
             $annuls = $DB->get_records_select('quizaccess_qawana_annul', 'quizid = ? AND (userid = ? OR actorid = ?)',
                 [self::quizid($context), $userid, $userid], 'timecreated');
-            if (!$launches && !$annuls) {
+            $checks = $DB->get_records('quizaccess_qawana_check', ['quizid' => self::quizid($context), 'userid' => $userid]);
+            if (!$launches && !$annuls && !$checks) {
                 continue;
+            }
+            foreach ($checks as $c) {
+                writer::with_context($context)->export_area_files(
+                    [get_string('pluginname', 'quizaccess_qawana'), 'evidence', $c->attemptid],
+                    'quizaccess_qawana', 'evidence', $c->attemptid);
             }
             $data = array_map(fn($l) => [
                 'sessionid' => $l->sessionid,
@@ -157,7 +178,9 @@ class provider implements
                 'timecreated' => transform::datetime($a->timecreated),
             ], array_values($annuls));
             writer::with_context($context)->export_data(
-                [get_string('pluginname', 'quizaccess_qawana')], (object) ['launches' => $data, 'annulments' => $history]);
+                [get_string('pluginname', 'quizaccess_qawana')], (object) ['launches' => $data, 'annulments' => $history,
+                    'checks' => array_map(fn($c) => ['attemptid' => $c->attemptid, 'incidents' => $c->incidents,
+                        'decision' => $c->decision], array_values($checks))]);
         }
     }
 
@@ -171,7 +194,31 @@ class provider implements
         if ($context->contextlevel == CONTEXT_MODULE) {
             $DB->delete_records('quizaccess_qawana_launch', ['cmid' => $context->instanceid]);
             $DB->delete_records('quizaccess_qawana_annul', ['quizid' => self::quizid($context)]);
+            $DB->delete_records('quizaccess_qawana_check', ['quizid' => self::quizid($context)]);
+            get_file_storage()->delete_area_files($context->id, 'quizaccess_qawana', 'evidence');
         }
+    }
+
+    /**
+     * Borra las revisiones y las fotos copiadas de los intentos de unos usuarios en un cuestionario.
+     *
+     * @param \context $context
+     * @param int[] $userids
+     */
+    private static function delete_checks(\context $context, array $userids): void {
+        global $DB;
+        $quizid = self::quizid($context);
+        if (!$quizid || !$userids) {
+            return;
+        }
+        [$insql, $params] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED);
+        $params['quizid'] = $quizid;
+        $attemptids = $DB->get_fieldset_select('quiz_attempts', 'id', "quiz = :quizid AND userid $insql", $params);
+        $fs = get_file_storage();
+        foreach ($attemptids as $id) {
+            $fs->delete_area_files($context->id, 'quizaccess_qawana', 'evidence', $id);
+        }
+        $DB->delete_records_select('quizaccess_qawana_check', "quizid = :quizid AND userid $insql", $params);
     }
 
     /**
@@ -186,6 +233,7 @@ class provider implements
             if ($context->contextlevel == CONTEXT_MODULE) {
                 $DB->delete_records('quizaccess_qawana_launch', ['userid' => $userid, 'cmid' => $context->instanceid]);
                 $DB->delete_records('quizaccess_qawana_annul', ['userid' => $userid, 'quizid' => self::quizid($context)]);
+                self::delete_checks($context, [$userid]);
             }
         }
     }
@@ -207,5 +255,6 @@ class provider implements
         unset($params['cmid']);
         $params['quizid'] = self::quizid($context);
         $DB->delete_records_select('quizaccess_qawana_annul', "quizid = :quizid AND userid $insql", $params);
+        self::delete_checks($context, $userlist->get_userids());
     }
 }

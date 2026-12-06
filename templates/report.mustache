@@ -23,7 +23,7 @@
     {
         "title": "Reporte de Qawana: Examen final",
         "icons": {"shield": "", "filter": "", "search": "", "alert": "", "clock": "", "sort": "", "doc": "", "x": "", "back": ""},
-        "totals": {"monitored": 2, "incidents": 7, "withincidents": 1, "annulled": 0},
+        "totals": {"monitored": 2, "incidents": 7, "withincidents": 1, "annulled": 0, "held": 1},
         "withincidentslabel": "1/2",
         "action": "https://moodle.example/mod/quiz/accessrule/qawana/report.php",
         "cmid": 5,
@@ -59,6 +59,10 @@
             <span class="qawana-total-num">{{withincidentslabel}}</span>
             <span class="qawana-total-label">{{#str}} totalwithincidents, quizaccess_qawana {{/str}}</span>
         </div>
+        <div class="qawana-total qawana-total-held">
+            <span class="qawana-total-num">{{totals.held}}</span>
+            <span class="qawana-total-label">{{#str}} totalheld, quizaccess_qawana {{/str}}</span>
+        </div>
         <div class="qawana-total qawana-total-blue">
             <span class="qawana-total-num">{{totals.annulled}}</span>
             <span class="qawana-total-label">{{#str}} totalannulled, quizaccess_qawana {{/str}}</span>
@@ -89,6 +93,7 @@
                 <label for="qawana-status">{{#str}} filterstatus, quizaccess_qawana {{/str}}</label>
                 <select id="qawana-status" class="form-select custom-select" name="status">
                     <option value="">{{#str}} filterstatusall, quizaccess_qawana {{/str}}</option>
+                    <option value="held" {{#f.statusheld}}selected{{/f.statusheld}}>{{#str}} filterstatusheld, quizaccess_qawana {{/str}}</option>
                     <option value="annulled" {{#f.statusannulled}}selected{{/f.statusannulled}}>{{#str}} filterstatusannulled, quizaccess_qawana {{/str}}</option>
                     <option value="valid" {{#f.statusvalid}}selected{{/f.statusvalid}}>{{#str}} filterstatusvalid, quizaccess_qawana {{/str}}</option>
                 </select>
@@ -153,6 +158,7 @@
                     <td class="qawana-nowrap">
                         <div>{{grade}}</div>
                         {{#annulled}}<span class="badge qawana-badge-annulled">{{#str}} annulledbadge, quizaccess_qawana {{/str}}</span>{{/annulled}}
+                        {{#held}}<span class="badge qawana-badge-held">{{#str}} heldbadge, quizaccess_qawana {{/str}}</span>{{/held}}
                     </td>
                     <td class="qawana-nowrap">{{date}}</td>
                     <td class="qawana-actions">

@@ -65,7 +65,7 @@ class report {
      *
      * @return api_client
      */
-    private function client(): api_client {
+    public function client(): api_client {
         return $this->client ??= new api_client();
     }
 
@@ -176,7 +176,7 @@ class report {
      * Filtra y ordena las filas.
      *
      * @param \stdClass[] $rows
-     * @param array $f q, type, min, only, from, to, attempt, status ('', 'annulled', 'valid'), sort ('desc'|'asc')
+     * @param array $f q, type, min, only, from, to, attempt, status ('', 'annulled', 'held', 'valid'), sort ('desc'|'asc')
      * @return \stdClass[]
      */
     public static function filter(array $rows, array $f): array {
@@ -207,10 +207,14 @@ class report {
             if (!empty($f['attempt']) && (!$r->attempt || (int) $r->attempt->attempt !== (int) $f['attempt'])) {
                 return false;
             }
-            if (($f['status'] ?? '') === 'annulled' && !$r->annul) {
+            $state = $r->annul->action ?? '';
+            if (($f['status'] ?? '') === 'annulled' && $state !== annulment::ANNUL) {
                 return false;
             }
-            if (($f['status'] ?? '') === 'valid' && $r->annul) {
+            if (($f['status'] ?? '') === 'held' && $state !== annulment::HOLD) {
+                return false;
+            }
+            if (($f['status'] ?? '') === 'valid' && $state !== '') {
                 return false;
             }
             return true;
@@ -224,14 +228,15 @@ class report {
      * Totales del cuestionario (sin filtros).
      *
      * @param \stdClass[] $rows
-     * @return array monitored, incidents, withincidents, annulled
+     * @return array monitored, incidents, withincidents, annulled, held
      */
     public static function totals(array $rows): array {
         return [
             'monitored' => count($rows),
             'incidents' => array_sum(array_column($rows, 'incident_count')),
             'withincidents' => count(array_filter($rows, fn($r) => $r->incident_count > 0)),
-            'annulled' => count(array_filter($rows, fn($r) => $r->annul !== null)),
+            'annulled' => count(array_filter($rows, fn($r) => ($r->annul->action ?? '') === annulment::ANNUL)),
+            'held' => count(array_filter($rows, fn($r) => ($r->annul->action ?? '') === annulment::HOLD)),
         ];
     }
 
@@ -239,12 +244,13 @@ class report {
      * Reporte de una sesión (eventos y evidencia), con caché corta.
      *
      * @param string $sessionid
+     * @param bool $fresh pedirlo al SaaS aunque esté en caché
      * @return \stdClass
      */
-    public function session_report(string $sessionid): \stdClass {
+    public function session_report(string $sessionid, bool $fresh = false): \stdClass {
         $cache = \cache::make('quizaccess_qawana', 'sessionreport');
         $key = preg_replace('/[^a-zA-Z0-9_]/', '_', $sessionid);
-        $data = $cache->get($key);
+        $data = $fresh ? false : $cache->get($key);
         if ($data === false) {
             $data = $this->client()->get_report($sessionid);
             $cache->set($key, $data);

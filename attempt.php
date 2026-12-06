@@ -70,7 +70,7 @@ $user = $row->user ?? \core_user::get_user($userid);
 $cards = [];
 foreach ($incidents as $i => $inc) {
     $evurl = fn($id) => (new moodle_url('/mod/quiz/accessrule/qawana/evidence.php',
-        ['cmid' => $cmid, 'session' => $inc->session_id, 'id' => $id]))->out(false);
+        ['cmid' => $cmid, 'session' => $inc->session_id, 'id' => $id, 'attemptid' => $row->attemptid ?? 0]))->out(false);
     $cards[] = [
         'number' => $i + 1,
         'name' => ui::incident_name($inc->type, $inc->details),
@@ -88,7 +88,10 @@ foreach ($incidents as $i => $inc) {
 }
 
 $finished = $attempt && $attempt->state === quiz_attempt::FINISHED && empty($attempt->preview);
-$active = $attempt ? annulment::active((int) $attempt->id) : null;
+$last = $attempt ? annulment::last((int) $attempt->id) : null;
+$active = ($last && $last->action === annulment::ANNUL) ? $last : null;
+$held = ($last && $last->action === annulment::HOLD) ? $last : null;
+$earned = $finished ? annulment::to_grade($quiz, annulment::earned($attempt)) : null;
 $current = $attempt && $attempt->sumgrades !== null ? annulment::to_grade($quiz, (float) $attempt->sumgrades) : null;
 $canannul = $finished && has_capability('quizaccess/qawana:annulattempts', $context);
 
@@ -96,18 +99,23 @@ $history = [];
 if ($attempt) {
     $actors = [];
     foreach (annulment::history((int) $attempt->id) as $h) {
-        $actors[$h->actorid] ??= \core_user::get_user($h->actorid);
+        $actors[$h->actorid] ??= $h->actorid ? \core_user::get_user($h->actorid) : null;
         $history[] = [
-            'annul' => $h->action === annulment::ANNUL,
+            'kind' => $h->action,
             'action' => get_string('history_' . $h->action, 'quizaccess_qawana'),
-            'actor' => $actors[$h->actorid] ? fullname($actors[$h->actorid]) : '-',
+            'actor' => $h->actorid ? ($actors[$h->actorid] ? fullname($actors[$h->actorid]) : '-')
+                : get_string('actorsystem', 'quizaccess_qawana'),
             'time' => userdate($h->timecreated, get_string('strftimedatetimeshort', 'core_langconfig')),
-            'reason' => format_text($h->reason, FORMAT_PLAIN),
+            'reason' => ui::reason($h->reason),
             'grade' => $h->grade === null ? '-' : ui::grade($quiz, (float) $h->grade),
         ];
     }
 }
-$original = $active ? annulment::to_grade($quiz, $active->oldsumgrades === null ? null : (float) $active->oldsumgrades) : null;
+$stored = $attempt ? quizaccess_qawana\local\evidence_store::count($context, (int) $attempt->id) : 0;
+$uploaded = 0;
+foreach ($row->sessions ?? [] as $s) {
+    $uploaded += (int) ($s->evidence_count ?? 0);
+}
 $risk = $row->risk ?? 0;
 
 $data = [
@@ -122,7 +130,15 @@ $data = [
     'started' => $attempt ? userdate($attempt->timestart) : null,
     'finished' => $attempt && $attempt->timefinish ? userdate($attempt->timefinish) : null,
     'state' => $attempt ? get_string('state' . $attempt->state, 'quiz') : get_string('noattempt', 'quizaccess_qawana'),
-    'grade' => $finished ? ui::grade($quiz, $current) : '-',
+    'grade' => $finished ? ($held ? get_string('heldgrade', 'quizaccess_qawana', ui::grade($quiz, $earned))
+        : ui::grade($quiz, $current)) : '-',
+    'held' => $held !== null,
+    'heldtext' => $held ? get_string('heldstate', 'quizaccess_qawana',
+        userdate($held->timecreated, get_string('strftimedatetimeshort', 'core_langconfig'))) : null,
+    'canrelease' => $canannul && $held,
+    'evidencelabel' => ($attempt && ($stored || $uploaded))
+        ? get_string('evidencestoredcount', 'quizaccess_qawana', (object) ['stored' => $stored, 'total' => max($stored, $uploaded)])
+        : null,
     'risk' => $risk,
     'risklevel' => $risk >= 50 ? 'serious' : ($risk > 0 ? 'minor' : 'none'),
     'count' => count($cards),
@@ -144,7 +160,7 @@ $data = [
     'maxgrade' => format_float($quiz->grade, $quiz->decimalpoints, false),
     'maxgradelabel' => quiz_format_grade($quiz, $quiz->grade),
     'step' => $quiz->decimalpoints > 0 ? '0.' . str_repeat('0', $quiz->decimalpoints - 1) . '1' : '1',
-    'originalgrade' => $active ? ui::grade($quiz, $original) : null,
+    'originalgrade' => ($active || $held) ? ui::grade($quiz, $earned) : null,
     'history' => $history,
     'hashistory' => !empty($history),
 ];
