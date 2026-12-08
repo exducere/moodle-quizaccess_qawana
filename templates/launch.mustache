@@ -29,7 +29,10 @@
         "downloadurl": "https://example.org/qawana.dmg",
         "generateform": "<form></form>",
         "againform": "<form></form>",
-        "preview": false
+        "preview": false,
+        "blocked": false,
+        "reasons": [{"text": "Este cuestionario está cerrado."}],
+        "backurl": "https://example.org/mod/quiz/view.php?id=1"
     }
 }}
 <div class="qawana-launch">
@@ -45,6 +48,14 @@
     <div class="alert alert-info qawana-preview-notice">{{#str}} previewnotice, quizaccess_qawana {{/str}}</div>
     {{/preview}}
 
+    {{#blocked}}
+    <div class="alert alert-warning qawana-blocked" role="alert">
+        <h4>{{#str}} launchblocked, quizaccess_qawana {{/str}}</h4>
+        <ul>{{#reasons}}<li>{{text}}</li>{{/reasons}}</ul>
+        <a class="btn btn-secondary" href="{{backurl}}">{{#str}} backtoquiz, quizaccess_qawana {{/str}}</a>
+    </div>
+    {{/blocked}}
+    {{^blocked}}
     <ol class="qawana-steps">
         <li class="qawana-step">
             <h4><span class="qawana-num">1</span>{{#str}} step1title, quizaccess_qawana {{/str}}</h4>
@@ -93,6 +104,7 @@
             {{/launchurl}}
         </li>
     </ol>
+    {{/blocked}}
 </div>
 {{#js}}
 require(['core/copy_to_clipboard']);

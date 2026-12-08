@@ -1,0 +1,91 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template quizaccess_qawana/identity
+
+    Registro biométrico adelantado: QR y código para continuar en el teléfono.
+
+    Example context (json):
+    {
+        "required": true, "checkinid": "chk_1", "qr": "<svg></svg>", "shorturl": "mobile.qawana.app",
+        "code": "1234 5678", "expires": 1796500000, "pollurl": "#", "reloadurl": "#"
+    }
+}}
+<div class="qawana-identity">
+    {{#error}}<div class="alert alert-danger" role="alert">{{error}}</div>{{/error}}
+
+    {{#done}}
+    <section class="qawana-panel qawana-identity-done">
+        <h3 class="qawana-panel-title">{{#str}} identitydone, quizaccess_qawana {{/str}}</h3>
+        <p>{{#str}} identitydone_help, quizaccess_qawana {{/str}}</p>
+        {{#pending}}<p class="qawana-muted">{{#str}} identitypending, quizaccess_qawana {{/str}}</p>{{/pending}}
+        {{#returnurl}}<a class="btn btn-primary" href="{{returnurl}}">{{#str}} identityback, quizaccess_qawana {{/str}}</a>{{/returnurl}}
+    </section>
+    {{/done}}
+
+    {{#required}}
+    <section class="qawana-panel">
+        <h3 class="qawana-panel-title">{{#str}} identityheading, quizaccess_qawana {{/str}}</h3>
+        <p>{{#str}} identityintro, quizaccess_qawana {{/str}}</p>
+        <div class="qawana-identity-grid">
+            <div class="qawana-identity-qr" aria-label="{{#str}} identityqr, quizaccess_qawana {{/str}}">{{{qr}}}</div>
+            <div>
+                <p><strong>{{#str}} identityqr, quizaccess_qawana {{/str}}</strong></p>
+                <p class="qawana-muted">{{#str}} identityorcode, quizaccess_qawana {{/str}}</p>
+                <p class="qawana-identity-url">{{shorturl}}</p>
+                <p class="qawana-identity-code">{{code}}</p>
+                <p class="qawana-muted" data-qawana-identity-status>{{#str}} identitywaiting, quizaccess_qawana {{/str}}</p>
+            </div>
+        </div>
+    </section>
+    {{/required}}
+</div>
+{{#required}}
+{{#js}}
+(function() {
+    var status = document.querySelector('[data-qawana-identity-status]');
+    var steps = {
+        consent: "{{#quote}}{{#str}} identitystep_consent, quizaccess_qawana {{/str}}{{/quote}}",
+        face: "{{#quote}}{{#str}} identitystep_face, quizaccess_qawana {{/str}}{{/quote}}",
+        document: "{{#quote}}{{#str}} identitystep_document, quizaccess_qawana {{/str}}{{/quote}}",
+        uploading: "{{#quote}}{{#str}} identitystep_uploading, quizaccess_qawana {{/str}}{{/quote}}"
+    };
+    var expired = "{{#quote}}{{#str}} identityexpired, quizaccess_qawana {{/str}}{{/quote}}";
+    var tick = function() {
+        fetch("{{{pollurl}}}", {credentials: 'same-origin', cache: 'no-store'}).then(function(r) {
+            return r.json();
+        }).then(function(s) {
+            if (s.state === 'completed') {
+                window.location.href = "{{{reloadurl}}}";
+                return;
+            }
+            if (s.state === 'expired') {
+                status.innerHTML = '<a href="{{{reloadurl}}}">' + expired + '</a>';
+                return;
+            }
+            if (s.state === 'connected' && s.step && steps[s.step]) {
+                status.textContent = steps[s.step];
+            }
+            setTimeout(tick, 3000);
+        }).catch(function() {
+            setTimeout(tick, 5000);
+        });
+    };
+    setTimeout(tick, 3000);
+})();
+{{/js}}
+{{/required}}

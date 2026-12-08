@@ -113,6 +113,14 @@ class ui {
             $text = get_string('incidentdesc_forbidden_object_named', 'quizaccess_qawana', implode(', ', $names));
         } else if ($incident->type === 'clock_skew' && isset($d->offset_ms)) {
             $text = self::clock_skew_description($d);
+        } else if ($incident->type === 'multiple_displays' && !empty($d->count)) {
+            // Una sola pantalla (app, 2026-12-07): cuántas y cuándo.
+            $text = get_string('incidentdesc_multiple_displays', 'quizaccess_qawana', (object) [
+                'count' => (int) $d->count,
+                'when' => get_string(($d->phase ?? '') === 'during_exam' ? 'incidentdesc_multiple_displays_during'
+                    : 'incidentdesc_multiple_displays_before', 'quizaccess_qawana'),
+                'mirrored' => !empty($d->mirrored) ? get_string('incidentdesc_multiple_displays_mirrored', 'quizaccess_qawana') : '',
+            ]);
         } else if ($incident->type === 'liveness_challenge' && !empty($d->gesture)) {
             $text = get_string('incidentdesc_liveness_challenge', 'quizaccess_qawana');
         } else if ($sm->string_exists('incidentdesc_' . $incident->type, 'quizaccess_qawana')) {

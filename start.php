@@ -50,10 +50,14 @@ foreach ($courses as $course) {
                 || !\quizaccess_qawana\local\launcher::can_launch(context_module::instance($cm->id), (int) $USER->id)) {
             continue;
         }
+        // Mismo criterio que Moodle (excepciones, reglas y condiciones): si no se puede rendir
+        // ahora, se dice por qué en lugar de ofrecer el botón.
+        $status = \quizaccess_qawana\local\access::status($cm, (int) $USER->id);
         $rows[] = [
             format_string($course->fullname),
             html_writer::link($cm->url, $cm->get_formatted_name()),
-            quizaccess_qawana::launch_button((int) $cm->id),
+            $status['canstart'] ? quizaccess_qawana::launch_button((int) $cm->id)
+                : html_writer::div(implode('<br>', array_map('s', $status['blockedreasons'])), 'text-muted small'),
         ];
     }
 }

@@ -31,6 +31,7 @@
 
 require(__DIR__ . '/../../../../config.php');
 
+use quizaccess_qawana\local\access;
 use quizaccess_qawana\local\launcher;
 use quizaccess_qawana\local\license;
 
@@ -62,7 +63,14 @@ $data = [
     'preview' => $preview,
 ];
 
-if (!data_submitted() || !confirm_sesskey()) {
+// Lo mismo que decide Moodle: excepciones (overrides), reglas de acceso del cuestionario y
+// condiciones de disponibilidad. Si Moodle no deja rendirlo ahora, no se crea el código.
+$status = access::status($cm, (int) $USER->id);
+if (!$status['canstart']) {
+    $data['blocked'] = true;
+    $data['reasons'] = array_map(fn($r) => ['text' => $r], $status['blockedreasons']);
+    $data['backurl'] = (new moodle_url('/mod/quiz/view.php', ['id' => $cmid]))->out(false);
+} else if (!data_submitted() || !confirm_sesskey()) {
     // GET: un enlace o una precarga no crean lanzamientos; hace falta pulsar.
     $data['generateform'] = quizaccess_qawana::launch_button($cmid,
         get_string($preview ? 'previewgenerate' : 'generatecode', 'quizaccess_qawana'), 'btn btn-primary qawana-btn');

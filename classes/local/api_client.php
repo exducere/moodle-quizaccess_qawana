@@ -162,6 +162,27 @@ class api_client {
     }
 
     /**
+     * Registro biométrico adelantado (sin examen): QR y código para que el estudiante registre
+     * su rostro y su cédula con el teléfono en mobile.qawana.app.
+     *
+     * @param int $userid Usuario de Moodle.
+     * @return \stdClass required (false si ya tiene registro), checkin_id, url, short_url, code, qr_svg, expires_at
+     */
+    public function create_enrollment_checkin(int $userid): \stdClass {
+        return $this->request('POST', '/v1/sites/me/enrollment-checkins', ['moodle_user_id' => $userid]);
+    }
+
+    /**
+     * Estado del registro adelantado.
+     *
+     * @param string $checkinid
+     * @return \stdClass state (waiting|connected|completed|expired), step, enrollment_done, expires_at
+     */
+    public function get_enrollment_checkin(string $checkinid): \stdClass {
+        return $this->request('GET', '/v1/sites/me/enrollment-checkins/' . rawurlencode($checkinid));
+    }
+
+    /**
      * Petición JSON al SaaS.
      *
      * @param string $method

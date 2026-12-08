@@ -465,3 +465,13 @@
 .qawana-space-photo img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: .5rem; border: 1px solid #dfe6ec; background: #f3f6f9; }
 .qawana-space-photo span { font-size: .85rem; color: #5f6680; }
 @media (max-width: 768px) { .qawana-space-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Registro biométrico adelantado (identity.php) */
+.qawana-identity { max-width: 760px; }
+.qawana-identity-grid { display: grid; grid-template-columns: 240px 1fr; gap: 1.5rem; align-items: center; }
+.qawana-identity-qr { width: 240px; height: 240px; padding: .5rem; border: 1px solid #dfe6ec; border-radius: .75rem; background: #fff; }
+.qawana-identity-qr svg { width: 100%; height: 100%; display: block; }
+.qawana-identity-url { font-family: ui-monospace, Menlo, monospace; font-size: 1.15rem; font-weight: 600; color: #2b2f4b; margin: 0; }
+.qawana-identity-code { font-family: ui-monospace, Menlo, monospace; font-size: 2rem; font-weight: 700; letter-spacing: .12em; color: #2b2f4b; margin: .25rem 0 .75rem; }
+.qawana-identity-link { display: inline-block; margin-top: .5rem; font-weight: 600; }
+@media (max-width: 600px) { .qawana-identity-grid { grid-template-columns: 1fr; } }

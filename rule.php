@@ -165,6 +165,12 @@ class quizaccess_qawana extends access_rule_base {
                 // El botón de vista previa ya está en la descripción del cuestionario.
                 return get_string('requiresapp', 'quizaccess_qawana');
             }
+            // Si Moodle tampoco deja rendirlo ahora (cerrado, sin intentos, otra regla), sus
+            // propios mensajes lo explican: no se ofrece el botón de Qawana.
+            $cm = $this->quizobj->get_cm();
+            if (!\quizaccess_qawana\local\access::status($cm, (int) $USER->id, $this->timenow)['canstart']) {
+                return get_string('requiresapp', 'quizaccess_qawana');
+            }
             return get_string('requiresapp', 'quizaccess_qawana') . ' ' . self::launch_button($this->quizobj->get_cmid());
         }
         return false;
@@ -214,6 +220,13 @@ class quizaccess_qawana extends access_rule_base {
                 'qawana-preview');
         }
         $messages[] = get_string('ruledescription', 'quizaccess_qawana');
+        if (!has_capability('quizaccess/qawana:viewreports', $context)) {
+            // Estudiantes: pueden adelantar su registro biométrico (rostro y cédula) con el teléfono.
+            $back = new moodle_url('/mod/quiz/view.php', ['id' => $this->quizobj->get_cmid()]);
+            $messages[] = html_writer::link(
+                new moodle_url('/mod/quiz/accessrule/qawana/identity.php', ['returnurl' => $back->out_as_local_url(false)]),
+                get_string('identitylink', 'quizaccess_qawana'), ['class' => 'qawana-identity-link']);
+        }
         return $messages;
     }
 }

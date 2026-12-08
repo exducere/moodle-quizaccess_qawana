@@ -272,30 +272,23 @@ class launcher {
 
         $out = [];
         foreach ($modinfo->get_instances_of('quiz') as $qcm) {
-            if (!$qcm->uservisible || empty($required[$qcm->instance])) {
+            // El del lanzamiento se lista aunque ya no esté disponible, para decir por qué.
+            $launched = (int) $qcm->id === (int) $launch->cmid;
+            if ((!$qcm->uservisible && !$launched) || empty($required[$qcm->instance])) {
                 continue;
             }
-            $quiz = $DB->get_record('quiz', ['id' => $qcm->instance],
-                'id, name, timeopen, timeclose, timelimit, attempts', MUST_EXIST);
-            $preview = self::is_preview(\context_module::instance($qcm->id), $userid);
-            $attempts = $DB->get_records('quiz_attempts',
-                ['quiz' => $quiz->id, 'userid' => $userid, 'preview' => $preview ? 1 : 0], '', 'id, state');
-            $inprogress = count(array_filter($attempts, fn($a) => in_array($a->state, ['inprogress', 'overdue'], true)));
+            $qctx = \context_module::instance($qcm->id);
+            // Configuración efectiva (excepciones de usuario y grupo) y reglas de acceso de
+            // Moodle: la app muestra y respeta esto, nunca los valores crudos del cuestionario.
+            $status = access::status($qcm, $userid, $now);
             $out[] = [
                 'cmid' => (int) $qcm->id,
-                'quizid' => (int) $quiz->id,
-                'name' => format_string($quiz->name, true, ['context' => \context_module::instance($qcm->id)]),
+                'quizid' => (int) $qcm->instance,
+                'name' => format_string($qcm->name, true, ['context' => $qctx]),
                 'courseid' => (int) $course->id,
                 'coursename' => format_string($course->fullname),
-                'timeopen' => (int) $quiz->timeopen,
-                'timeclose' => (int) $quiz->timeclose,
-                'timelimit' => (int) $quiz->timelimit,
-                'attemptsallowed' => (int) $quiz->attempts,
-                'attemptsused' => count($attempts) - $inprogress,
-                'inprogress' => $inprogress > 0,
-                'launched' => (int) $qcm->id === (int) $launch->cmid,
-                'preview' => $preview,
-            ];
+                'launched' => $launched,
+            ] + $status;
         }
         return $out;
     }
