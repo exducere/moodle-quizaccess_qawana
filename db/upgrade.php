@@ -114,6 +114,8 @@ function xmldb_quizaccess_qawana_upgrade($oldversion) {
     if ($oldversion < 2026120900) {
         // Casen (2026-12-08): configuración de la supervisión por cuestionario (perfil y controles),
         // la que tuvo cada lanzamiento y la que quedó en cada intento revisado.
+        global $DB;
+        $dbman = $DB->get_manager();
         $field = new xmldb_field('policy', XMLDB_TYPE_TEXT, null, null, null, null, null, 'incidentpolicy');
         $table = new xmldb_table('quizaccess_qawana');
         if (!$dbman->field_exists($table, $field)) {
