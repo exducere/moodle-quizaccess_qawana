@@ -111,5 +111,25 @@ function xmldb_quizaccess_qawana_upgrade($oldversion) {
         }
         upgrade_plugin_savepoint(true, 2026120607, 'quizaccess', 'qawana');
     }
+    if ($oldversion < 2026120900) {
+        // Casen (2026-12-08): configuración de la supervisión por cuestionario (perfil y controles),
+        // la que tuvo cada lanzamiento y la que quedó en cada intento revisado.
+        $field = new xmldb_field('policy', XMLDB_TYPE_TEXT, null, null, null, null, null, 'incidentpolicy');
+        $table = new xmldb_table('quizaccess_qawana');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+        $field = new xmldb_field('policy', XMLDB_TYPE_TEXT, null, null, null, null, null, 'wstokenid');
+        $table = new xmldb_table('quizaccess_qawana_launch');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+        $field = new xmldb_field('policy', XMLDB_TYPE_TEXT, null, null, null, null, null, 'lasterror');
+        $table = new xmldb_table('quizaccess_qawana_check');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+        upgrade_plugin_savepoint(true, 2026120900, 'quizaccess', 'qawana');
+    }
     return true;
 }

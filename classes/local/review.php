@@ -116,6 +116,7 @@ class review {
                 'attemptid' => $attempt->id,
                 'userid' => $attempt->userid,
                 'status' => 'pending',
+                'policy' => self::attempt_policy($attempt),
                 'timenextcheck' => $now + self::FIRST_DELAY,
                 'timecreated' => $now,
                 'timemodified' => $now,
@@ -125,6 +126,26 @@ class review {
                 && (!$check || $check->decision === null) && !annulment::last((int) $attempt->id)) {
             annulment::hold($quizobj, $attempt, ui::auto_reason('autohold_checking'));
         }
+    }
+
+    /**
+     * Configuración de la supervisión con la que se rindió el intento: la del último lanzamiento
+     * del estudiante para ese cuestionario antes de empezar el intento; si ya no está (los
+     * lanzamientos vencen), la del cuestionario hoy.
+     *
+     * @param \stdClass $attempt
+     * @return string JSON
+     */
+    public static function attempt_policy(\stdClass $attempt): string {
+        global $DB;
+        $launches = $DB->get_records_select(launcher::TABLE_LAUNCH,
+            'quizid = ? AND userid = ? AND timecreated <= ?',
+            [$attempt->quiz, $attempt->userid, (int) $attempt->timestart + 60], 'timecreated DESC', 'id, policy', 0, 1);
+        $launch = reset($launches);
+        if ($launch && !empty($launch->policy)) {
+            return $launch->policy;
+        }
+        return json_encode(launcher::policy_for_quiz((int) $attempt->quiz));
     }
 
     /**

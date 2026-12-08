@@ -80,6 +80,8 @@ class get_exams extends external_api {
                     new external_value(PARAM_TEXT, 'Motivo, tal como lo da Moodle'), 'Por qué no se puede rendir'),
                 'requirespassword' => new external_value(PARAM_BOOL, 'Pide la contraseña del cuestionario'),
                 'overridden' => new external_value(PARAM_BOOL, 'Tiene una excepción (override) para este usuario o su grupo'),
+                'policy' => new external_value(PARAM_RAW,
+                    'Configuración de la supervisión ya resuelta, en JSON (classes/local/policy.php)', VALUE_DEFAULT, ''),
             ])),
         ]);
     }

@@ -76,7 +76,9 @@ foreach ($incidents as $i => $inc) {
         'name' => ui::incident_name($inc->type, $inc->details),
         'level' => ui::severity_class($inc->severity),
         'severity' => get_string('severity_' . (in_array($inc->severity, ['critical', 'high', 'medium']) ? $inc->severity : 'medium'),
-            'quizaccess_qawana'),
+            'quizaccess_qawana') .
+            // Falta que la configuración del cuestionario pedía «sólo registrar» (sin interrumpir).
+            ((($inc->details->policy_action ?? null) === 'log') ? ' · ' . get_string('policy_loggedonly', 'quizaccess_qawana') : ''),
         'description' => ui::incident_description($inc),
         'time' => userdate($inc->occurred_at, get_string('strftimedatetimeaccurate', 'core_langconfig')),
         'cameraurl' => $inc->camera ? $evurl($inc->camera) : null,
@@ -117,6 +119,15 @@ foreach ($row->sessions ?? [] as $s) {
     $uploaded += (int) ($s->evidence_count ?? 0);
 }
 $risk = $row->risk ?? 0;
+
+// Configuración de la supervisión con la que se rindió el intento (classes/local/policy.php).
+$policyjson = $attempt ? $DB->get_field('quizaccess_qawana_check', 'policy', ['attemptid' => $attempt->id]) : null;
+$policyrows = [];
+if ($policyjson && is_array($eff = json_decode($policyjson, true))) {
+    foreach (quizaccess_qawana\local\policy::summary($eff) as [$label, $value]) {
+        $policyrows[] = ['label' => $label, 'value' => $value];
+    }
+}
 
 // Espacio del examen: el rostro y el documento se registran una vez por estudiante, pero el
 // espacio se fotografía en cada examen. Se muestran las fotos de la sesión de este intento.
@@ -201,6 +212,8 @@ $data = [
     'spacephotos' => $spacephotos,
     'spacetime' => $space ? userdate($space->at, get_string('strftimedatetimeshort', 'core_langconfig')) : null,
     'nospace' => empty($spacephotos) && !empty($row->sessions),
+    'policyrows' => $policyrows,
+    'haspolicy' => !empty($policyrows),
     'hardware' => quizaccess_qawana\local\hardware::rows($hardware),
     'hashardware' => $hardware !== null,
     'nohardware' => $hardware === null && !empty($row->sessions),

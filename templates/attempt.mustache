@@ -111,6 +111,16 @@
         {{#nospace}}<p class="qawana-muted">{{#str}} spacenone, quizaccess_qawana {{/str}}</p>{{/nospace}}
     </section>
 
+    {{#haspolicy}}
+    <section class="qawana-panel qawana-policy">
+        <h3 class="qawana-panel-title">{{#str}} policy_attempt_heading, quizaccess_qawana {{/str}}</h3>
+        <p class="qawana-muted">{{#str}} policy_attempt_help, quizaccess_qawana {{/str}}</p>
+        <dl class="qawana-info">
+            {{#policyrows}}<dt>{{label}}</dt><dd>{{value}}</dd>{{/policyrows}}
+        </dl>
+    </section>
+    {{/haspolicy}}
+
     {{#hashardware}}
     <section class="qawana-panel qawana-hardware">
         <h3 class="qawana-panel-title">{{#str}} hardwaresection, quizaccess_qawana {{/str}}</h3>

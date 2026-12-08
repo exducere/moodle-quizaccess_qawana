@@ -240,6 +240,10 @@ final class launcher_test extends \advanced_testcase {
         $this->assertTrue($bycm[$this->cm->id]['launched']);
         $this->assertFalse($bycm[$otro->cmid]['launched']);
         $this->assertArrayNotHasKey($sinqawana->cmid, $bycm);
+        // Configuración de la supervisión ya resuelta (sin ajustes: Estándar).
+        $policy = json_decode($bycm[$this->cm->id]['policy'], true);
+        $this->assertSame('standard', $policy['profile']);
+        $this->assertSame(policy::VERSION, $policy['version']);
 
         // Con el token de otra persona, o vencido, no hay lista.
         $other = $gen->create_and_enrol($course, 'student');

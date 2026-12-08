@@ -79,6 +79,8 @@ class quizaccess_qawana extends access_rule_base {
         $mform->setDefault('qawanaincidentpolicy', \quizaccess_qawana\local\review::POLICY_HOLD);
         $mform->hideIf('qawanaincidentpolicy', 'qawanarequired', 'eq', 0);
 
+        self::add_policy_fields($quizform, $mform, $add);
+
         // Accesos directos: reporte del cuestionario (si ya existe) y ajustes generales del sitio.
         $links = [];
         $cm = $quizform->get_coursemodule();
@@ -102,6 +104,105 @@ class quizaccess_qawana extends access_rule_base {
     }
 
     /**
+     * Configuración de la supervisión (Casen, 2026-12-08): perfil y controles uno por uno.
+     * Lo que la institución fijó se muestra como texto y no se puede cambiar.
+     *
+     * @param mod_quiz_mod_form $quizform
+     * @param MoodleQuickForm $mform
+     * @param callable $add inserta un elemento en la sección de Qawana
+     */
+    protected static function add_policy_fields(mod_quiz_mod_form $quizform, MoodleQuickForm $mform, callable $add): void {
+        global $DB;
+        $policy = \quizaccess_qawana\local\policy::class;
+        $instance = $quizform->get_instance();
+        $json = $instance ? $DB->get_field('quizaccess_qawana', 'policy', ['quizid' => $instance]) : null;
+        $saved = $policy::decode($json ?: null);
+        $locked = $policy::site_locked();
+        $hide = function (string $name) use ($mform) {
+            $mform->hideIf($name, 'qawanarequired', 'eq', 0);
+        };
+
+        $add($mform->createElement('static', 'qawanapolicyintro', get_string('policy_heading', 'quizaccess_qawana'),
+            html_writer::div(get_string('policy_intro', 'quizaccess_qawana'), 'text-muted')));
+        $hide('qawanapolicyintro');
+
+        $profiles = [];
+        foreach ($policy::PROFILES as $p) {
+            $profiles[$p] = get_string('policy_profile_' . $p, 'quizaccess_qawana');
+        }
+        $add($mform->createElement('select', 'qawanaprofile', get_string('policy_profile', 'quizaccess_qawana'), $profiles));
+        $mform->addHelpButton('qawanaprofile', 'policy_profile', 'quizaccess_qawana');
+        $mform->setDefault('qawanaprofile', $saved['profile']);
+        $hide('qawanaprofile');
+
+        foreach (array_keys($policy::controls()) as $key) {
+            $name = 'qawanap_' . $key;
+            $label = get_string('policy_' . $key, 'quizaccess_qawana');
+            if (array_key_exists($key, $locked)) {
+                $add($mform->createElement('static', $name, $label,
+                    s($policy::value_label($key, $locked[$key])) . ' · ' .
+                    html_writer::span(get_string('policy_locked', 'quizaccess_qawana'), 'text-muted')));
+            } else {
+                $add($mform->createElement('select', $name, $label,
+                    ['' => get_string('policy_fromprofile', 'quizaccess_qawana')] + $policy::choices($key)));
+                if (array_key_exists($key, $saved['overrides'])) {
+                    $v = $saved['overrides'][$key];
+                    $mform->setDefault($name, is_bool($v) ? (int) $v : $v);
+                }
+            }
+            $hide($name);
+        }
+
+        // Objetos permitidos: según el perfil o elegidos uno por uno (el celular nunca).
+        $label = get_string('policy_allowed_objects', 'quizaccess_qawana');
+        if (array_key_exists('allowed_objects', $locked)) {
+            $add($mform->createElement('static', 'qawanap_objects_mode', $label,
+                s($policy::value_label('allowed_objects', $locked['allowed_objects'])) . ' · ' .
+                html_writer::span(get_string('policy_locked', 'quizaccess_qawana'), 'text-muted')));
+            $hide('qawanap_objects_mode');
+        } else {
+            $add($mform->createElement('select', 'qawanap_objects_mode', $label, [
+                '' => get_string('policy_fromprofile', 'quizaccess_qawana'),
+                'custom' => get_string('policy_objects_custom', 'quizaccess_qawana'),
+            ]));
+            $mform->addHelpButton('qawanap_objects_mode', 'policy_allowed_objects', 'quizaccess_qawana');
+            $custom = array_key_exists('allowed_objects', $saved['overrides']);
+            $mform->setDefault('qawanap_objects_mode', $custom ? 'custom' : '');
+            $hide('qawanap_objects_mode');
+            foreach ($policy::OBJECTS as $o) {
+                $name = 'qawanap_obj_' . $o;
+                $add($mform->createElement('advcheckbox', $name, '', get_string('policy_object_' . $o, 'quizaccess_qawana')));
+                $mform->setDefault($name, $custom && in_array($o, $saved['overrides']['allowed_objects'], true) ? 1 : 0);
+                $mform->hideIf($name, 'qawanap_objects_mode', 'neq', 'custom');
+                $hide($name);
+            }
+        }
+    }
+
+    /**
+     * Configuración de la supervisión enviada en el formulario: perfil y controles cambiados.
+     *
+     * @param stdClass $quiz datos del formulario
+     * @return string JSON para quizaccess_qawana.policy
+     */
+    protected static function policy_from_form($quiz): string {
+        $policy = \quizaccess_qawana\local\policy::class;
+        $profile = isset($quiz->qawanaprofile) ? (string) $quiz->qawanaprofile : $policy::site_default_profile();
+        $overrides = [];
+        foreach (array_keys($policy::controls()) as $key) {
+            $field = 'qawanap_' . $key;
+            if (isset($quiz->$field) && $quiz->$field !== '') {
+                $overrides[$key] = $quiz->$field;
+            }
+        }
+        if (($quiz->qawanap_objects_mode ?? '') === 'custom') {
+            $overrides['allowed_objects'] = array_values(array_filter($policy::OBJECTS,
+                fn($o) => !empty($quiz->{'qawanap_obj_' . $o})));
+        }
+        return $policy::encode($profile, $overrides);
+    }
+
+    /**
      * Guarda el ajuste del cuestionario.
      *
      * @param stdClass $quiz
@@ -114,14 +215,19 @@ class quizaccess_qawana extends access_rule_base {
                 && in_array((int) $quiz->qawanaincidentpolicy, \quizaccess_qawana\local\review::POLICIES, true)) {
             $policy = (int) $quiz->qawanaincidentpolicy;
         }
+        // Sin los campos de supervisión en el formulario (p. ej. una copia de seguridad) se conserva lo guardado.
+        $supervision = isset($quiz->qawanaprofile) ? self::policy_from_form($quiz) : null;
         $existing = $DB->get_record('quizaccess_qawana', ['quizid' => $quiz->id]);
         if ($existing) {
             $existing->required = $required;
             $existing->incidentpolicy = $policy;
+            if ($supervision !== null) {
+                $existing->policy = $supervision;
+            }
             $DB->update_record('quizaccess_qawana', $existing);
         } else if ($required) {
             $DB->insert_record('quizaccess_qawana', (object) ['quizid' => $quiz->id, 'required' => 1,
-                'incidentpolicy' => $policy]);
+                'incidentpolicy' => $policy, 'policy' => $supervision]);
         }
     }
 
@@ -143,7 +249,7 @@ class quizaccess_qawana extends access_rule_base {
      */
     public static function get_settings_sql($quizid) {
         return [
-            'qawana.required AS qawanarequired, qawana.incidentpolicy AS qawanaincidentpolicy',
+            'qawana.required AS qawanarequired, qawana.incidentpolicy AS qawanaincidentpolicy, qawana.policy AS qawanapolicy',
             'LEFT JOIN {quizaccess_qawana} qawana ON qawana.quizid = quiz.id',
             [],
         ];

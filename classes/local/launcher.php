@@ -66,6 +66,8 @@ class launcher {
             'launchref' => bin2hex(random_bytes(16)),
             'sessionid' => '',
             'wstokenid' => 0,
+            // Configuración de la supervisión vigente al abrir el examen (queda con el intento).
+            'policy' => json_encode(self::policy_for_quiz((int) $cm->instance)),
             'timecreated' => $now,
             'timeexpires' => $now + self::LAUNCH_TTL,
         ];
@@ -268,7 +270,7 @@ class launcher {
         $cm = get_coursemodule_from_id('quiz', $launch->cmid, 0, false, MUST_EXIST);
         $course = get_course($cm->course);
         $modinfo = get_fast_modinfo($course, $userid);
-        $required = $DB->get_records_menu('quizaccess_qawana', ['required' => 1], '', 'quizid, required');
+        $required = $DB->get_records('quizaccess_qawana', ['required' => 1], '', 'quizid, required, policy');
 
         $out = [];
         foreach ($modinfo->get_instances_of('quiz') as $qcm) {
@@ -288,9 +290,22 @@ class launcher {
                 'courseid' => (int) $course->id,
                 'coursename' => format_string($course->fullname),
                 'launched' => $launched,
+                // Configuración de la supervisión ya resuelta (perfil, docente e institución).
+                'policy' => json_encode(policy::effective($required[$qcm->instance]->policy ?? null)),
             ] + $status;
         }
         return $out;
+    }
+
+    /**
+     * Configuración de la supervisión que se aplica hoy a un cuestionario.
+     *
+     * @param int $quizid
+     * @return array
+     */
+    public static function policy_for_quiz(int $quizid): array {
+        global $DB;
+        return policy::effective($DB->get_field('quizaccess_qawana', 'policy', ['quizid' => $quizid]) ?: null);
     }
 
     /**
