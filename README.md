@@ -113,7 +113,7 @@ vendor/bin/phpunit --filter quizaccess_qawana
 ## Support
 
 - Issues: https://github.com/exducere/moodle-quizaccess_qawana/issues
-- Documentation: https://qawana.app
+- Documentation: https://docs.qawana.app/moodle/
 
 ## License
 
