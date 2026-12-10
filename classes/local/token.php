@@ -17,28 +17,27 @@
 namespace quizaccess_qawana\local;
 
 /**
- * Verificación de tokens firmados por el SaaS de Qawana (Ed25519).
+ * Verification of tokens signed by the Qawana service (Ed25519).
  *
- * Formato: qw1.<base64url(JSON)>.<base64url(firma)>, ver crates/qawana-license.
- * La firma cubre "qw1.<base64url(JSON)>". Cada uso exige su "typ"
- * ("license", "moodle_entry"…), así un token no sirve donde va otro.
+ * Format: qw1.<base64url(JSON)>.<base64url(signature)>.
+ * The signature covers "qw1.<base64url(JSON)>". Each use requires its own "typ"
+ * ("license", "moodle_entry"...), so a token cannot be used where another is expected.
  *
  * @package    quizaccess_qawana
  * @copyright  2026 Exducere Online
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class token {
-
-    /** Tolerancia, en segundos, para relojes de Moodle adelantados respecto al SaaS (sólo en iat). */
+    /** Tolerance, in seconds, for Moodle clocks running ahead of the service (only for iat). */
     const IAT_LEEWAY = 60;
 
     /**
-     * Verifica con las claves públicas guardadas al registrar el sitio.
+     * Verifies with the public keys stored when the site was registered.
      *
      * @param string $token
-     * @param string $typ Tipo exigido.
+     * @param string $typ Required type.
      * @param int|null $now
-     * @return \stdClass|null Claims, o null si no es válido.
+     * @return \stdClass|null Claims, or null if invalid.
      */
     public static function verify(string $token, string $typ, ?int $now = null): ?\stdClass {
         $keys = json_decode((string) get_config('quizaccess_qawana', 'publickeys'));
@@ -46,15 +45,15 @@ class token {
     }
 
     /**
-     * Verifica firma, tipo y vigencia con un conjunto de claves dado.
+     * Verifies signature, type and validity with a given set of keys.
      *
-     * No depende de Moodle, para poder probarlo aislado.
+     * It does not depend on Moodle, so it can be tested in isolation.
      *
      * @param string $token
-     * @param string $typ Tipo exigido.
-     * @param array $keys Lista de objetos {kid, alg, public_key} como los de GET /v1/keys.
-     * @param int $now Segundos Unix.
-     * @return \stdClass|null Claims, o null si no es válido.
+     * @param string $typ Required type.
+     * @param array $keys List of {kid, alg, public_key} objects as returned by GET /v1/keys.
+     * @param int $now Unix seconds.
+     * @return \stdClass|null Claims, or null if invalid.
      */
     public static function verify_with_keys(string $token, string $typ, array $keys, int $now): ?\stdClass {
         if (strlen($token) > 4096) {
@@ -71,8 +70,10 @@ class token {
             return null;
         }
         $publickey = self::find_key($keys, (string) ($claims->kid ?? ''));
-        if ($publickey === null
-                || !sodium_crypto_sign_verify_detached($sig, $parts[0] . '.' . $parts[1], $publickey)) {
+        if (
+            $publickey === null
+                || !sodium_crypto_sign_verify_detached($sig, $parts[0] . '.' . $parts[1], $publickey)
+        ) {
             return null;
         }
         if (($claims->typ ?? '') !== $typ) {
@@ -88,11 +89,11 @@ class token {
     }
 
     /**
-     * Clave pública Ed25519 por kid.
+     * Ed25519 public key by kid.
      *
      * @param array $keys
      * @param string $kid
-     * @return string|null 32 bytes, o null.
+     * @return string|null 32 bytes, or null.
      */
     private static function find_key(array $keys, string $kid): ?string {
         foreach ($keys as $key) {
@@ -105,7 +106,7 @@ class token {
     }
 
     /**
-     * Decodifica base64url sin relleno.
+     * Decodes unpadded base64url.
      *
      * @param string $s
      * @return string|null
@@ -119,7 +120,7 @@ class token {
     }
 
     /**
-     * Codifica en base64url sin relleno.
+     * Encodes as unpadded base64url.
      *
      * @param string $s
      * @return string

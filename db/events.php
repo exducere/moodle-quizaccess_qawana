@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
- * Observadores de quizaccess_qawana.
+ * Event observers of quizaccess_qawana.
  *
  * @package    quizaccess_qawana
  * @copyright  2026 Exducere Online
@@ -25,17 +25,17 @@
 defined('MOODLE_INTERNAL') || die();
 
 $observers = [
-    // Una recalificación de Moodle recalcula sumgrades: la anulación vigente se vuelve a aplicar.
+    // A Moodle regrade recomputes sumgrades: the current annulment is applied again.
     [
         'eventname' => '\mod_quiz\event\attempt_regraded',
         'callback' => '\quizaccess_qawana\local\annulment::on_attempt_regraded',
     ],
-    // Calificar una pregunta a mano también recalcula sumgrades.
+    // Grading a question manually also recomputes sumgrades.
     [
         'eventname' => '\mod_quiz\event\question_manually_graded',
         'callback' => '\quizaccess_qawana\local\annulment::on_attempt_regraded',
     ],
-    // Intento enviado (4.5 lo califica en el acto) y calificado (5.x): revisión con Qawana y nota retenida.
+    // Attempt submitted (4.5 grades it immediately) and graded (5.x): Qawana review and held grade.
     [
         'eventname' => '\mod_quiz\event\attempt_submitted',
         'callback' => '\quizaccess_qawana\local\review::on_attempt_finished',

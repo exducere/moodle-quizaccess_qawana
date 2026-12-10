@@ -24,17 +24,16 @@ use core_external\external_value;
 use quizaccess_qawana\local\launcher;
 
 /**
- * Lista "Mis exámenes" de la app: cuestionarios con Qawana del curso del
- * lanzamiento. Sólo funciona con el token que enter.php entregó a la app.
+ * "My exams" list of the app: Qawana quizzes in the course of the launch.
+ * Only works with the token that enter.php gave the app.
  *
  * @package    quizaccess_qawana
  * @copyright  2026 Exducere Online
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class get_exams extends external_api {
-
     /**
-     * Sin parámetros: el curso sale del lanzamiento del token.
+     * No parameters: the course comes from the token's launch.
      *
      * @return external_function_parameters
      */
@@ -43,46 +42,71 @@ class get_exams extends external_api {
     }
 
     /**
+     * Returns the exam list and the student summary for the app.
+     *
      * @return array
      */
     public static function execute(): array {
-        global $USER;
+        global $DB, $USER;
         self::validate_parameters(self::execute_parameters(), []);
-        $exams = launcher::exams_for_token(optional_param('wstoken', '', PARAM_ALPHANUM), (int) $USER->id);
-        if ($exams) {
-            self::validate_context(\context_course::instance($exams[0]['courseid']));
-        }
-        return ['exams' => $exams];
+        $token = optional_param('wstoken', '', PARAM_ALPHANUM);
+        $exams = launcher::exams_for_token($token, (int) $USER->id);
+        // The token issued by enter.php is restricted to the course of its launch: validate that context.
+        $contextid = $exams ? \context_course::instance($exams[0]['courseid'])->id
+            : (int) $DB->get_field('external_tokens', 'contextid', ['token' => $token]);
+        self::validate_context($contextid ? \context::instance_by_id($contextid) : \context_system::instance());
+        // Pre-exam summary: student's first name, last name and email.
+        $student = [
+            'firstname' => (string) $USER->firstname,
+            'lastname' => (string) $USER->lastname,
+            'email' => (string) $USER->email,
+        ];
+        return ['exams' => $exams, 'student' => $student];
     }
 
     /**
+     * Describes the returned data.
+     *
      * @return external_single_structure
      */
     public static function execute_returns(): external_single_structure {
         return new external_single_structure([
             'exams' => new external_multiple_structure(new external_single_structure([
-                'cmid' => new external_value(PARAM_INT, 'Módulo del cuestionario'),
-                'quizid' => new external_value(PARAM_INT, 'Id del cuestionario'),
-                'name' => new external_value(PARAM_TEXT, 'Nombre'),
-                'courseid' => new external_value(PARAM_INT, 'Curso'),
-                'coursename' => new external_value(PARAM_TEXT, 'Nombre del curso'),
-                'timeopen' => new external_value(PARAM_INT, 'Apertura efectiva, con excepciones (0 = sin límite)'),
-                'timeclose' => new external_value(PARAM_INT, 'Cierre efectivo, con excepciones (0 = sin límite)'),
-                'timelimit' => new external_value(PARAM_INT, 'Duración efectiva en segundos (0 = sin límite)'),
-                'attemptsallowed' => new external_value(PARAM_INT, 'Intentos permitidos efectivos (0 = ilimitados)'),
-                'attemptsused' => new external_value(PARAM_INT, 'Intentos terminados'),
-                'inprogress' => new external_value(PARAM_BOOL, 'Hay un intento sin terminar'),
-                'launched' => new external_value(PARAM_BOOL, 'Es el examen abierto desde Moodle (el único que se puede rendir)'),
-                'preview' => new external_value(PARAM_BOOL, 'Vista previa de un docente', VALUE_DEFAULT, false),
-                'canstart' => new external_value(PARAM_BOOL,
-                    'Moodle deja rendirlo ahora (excepciones, reglas de acceso y condiciones de disponibilidad)'),
+                'cmid' => new external_value(PARAM_INT, 'Quiz course module'),
+                'quizid' => new external_value(PARAM_INT, 'Quiz id'),
+                'name' => new external_value(PARAM_TEXT, 'Quiz name'),
+                'courseid' => new external_value(PARAM_INT, 'Course id'),
+                'coursename' => new external_value(PARAM_TEXT, 'Course name'),
+                'timeopen' => new external_value(PARAM_INT, 'Effective open time, with overrides (0 = no limit)'),
+                'timeclose' => new external_value(PARAM_INT, 'Effective close time, with overrides (0 = no limit)'),
+                'timelimit' => new external_value(PARAM_INT, 'Effective time limit in seconds (0 = no limit)'),
+                'attemptsallowed' => new external_value(PARAM_INT, 'Effective attempts allowed (0 = unlimited)'),
+                'attemptsused' => new external_value(PARAM_INT, 'Finished attempts'),
+                'inprogress' => new external_value(PARAM_BOOL, 'There is an unfinished attempt'),
+                'launched' => new external_value(PARAM_BOOL, 'The exam opened from Moodle (the only one that can be attempted)'),
+                'preview' => new external_value(PARAM_BOOL, 'Teacher preview', VALUE_DEFAULT, false),
+                'canstart' => new external_value(
+                    PARAM_BOOL,
+                    'Moodle allows attempting it now (overrides, access rules and availability conditions)'
+                ),
                 'blockedreasons' => new external_multiple_structure(
-                    new external_value(PARAM_TEXT, 'Motivo, tal como lo da Moodle'), 'Por qué no se puede rendir'),
-                'requirespassword' => new external_value(PARAM_BOOL, 'Pide la contraseña del cuestionario'),
-                'overridden' => new external_value(PARAM_BOOL, 'Tiene una excepción (override) para este usuario o su grupo'),
-                'policy' => new external_value(PARAM_RAW,
-                    'Configuración de la supervisión ya resuelta, en JSON (classes/local/policy.php)', VALUE_DEFAULT, ''),
+                    new external_value(PARAM_TEXT, 'Reason, as given by Moodle'),
+                    'Why it cannot be attempted'
+                ),
+                'requirespassword' => new external_value(PARAM_BOOL, 'Requires the quiz password'),
+                'overridden' => new external_value(PARAM_BOOL, 'Has an override for this user or their group'),
+                'policy' => new external_value(
+                    PARAM_RAW,
+                    'Resolved proctoring configuration, as JSON (classes/local/policy.php)',
+                    VALUE_DEFAULT,
+                    ''
+                ),
             ])),
+            'student' => new external_single_structure([
+                'firstname' => new external_value(PARAM_TEXT, 'First name'),
+                'lastname' => new external_value(PARAM_TEXT, 'Last name'),
+                'email' => new external_value(PARAM_RAW_TRIMMED, 'Email address'),
+            ], 'Student taking the exam (pre-exam summary)', VALUE_OPTIONAL),
         ]);
     }
 }

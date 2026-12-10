@@ -15,9 +15,9 @@
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
- * Registro biométrico adelantado: el estudiante registra su rostro y su cédula con el
- * teléfono (mobile.qawana.app) antes de su primer examen, para no hacerlo justo al empezar.
- * Sólo para su propio usuario. Las fotos del espacio se siguen pidiendo en cada examen.
+ * Early biometric registration: the student registers their face and ID document with their
+ * phone (mobile.qawana.app) before the first exam, so it is not done right when it starts.
+ * Only for the user themself. Room photos are still taken in every exam.
  *
  * @package    quizaccess_qawana
  * @copyright  2026 Exducere Online
@@ -38,7 +38,7 @@ if (isguestuser()) {
 }
 $client = new api_client();
 
-// Consulta del estado (JSON), cada pocos segundos desde la página.
+// Status query (JSON), every few seconds from the page.
 if ($poll && $checkinid !== '') {
     require_sesskey();
     \core\session\manager::write_close();
@@ -65,9 +65,11 @@ $c = null;
 try {
     $c = $client->create_enrollment_checkin((int) $USER->id);
     if (!empty($c->checkin_id)) {
-        // Sólo quien lo pidió puede consultar su estado.
-        $SESSION->quizaccess_qawana_checkins = array_slice(array_merge($SESSION->quizaccess_qawana_checkins ?? [],
-            [$c->checkin_id]), -5);
+        // Only the user who requested it can query its status.
+        $SESSION->quizaccess_qawana_checkins = array_slice(array_merge(
+            $SESSION->quizaccess_qawana_checkins ?? [],
+            [$c->checkin_id]
+        ), -5);
     }
 } catch (moodle_exception $e) {
     $error = $e->getMessage();
@@ -83,8 +85,10 @@ $data = [
     'shorturl' => $c->short_url ?? '',
     'code' => $c->code ?? '',
     'expires' => (int) ($c->expires_at ?? 0),
-    'pollurl' => (new moodle_url('/mod/quiz/accessrule/qawana/identity.php',
-        ['poll' => 1, 'checkin' => $c->checkin_id ?? '', 'sesskey' => sesskey()]))->out(false),
+    'pollurl' => (new moodle_url(
+        '/mod/quiz/accessrule/qawana/identity.php',
+        ['poll' => 1, 'checkin' => $c->checkin_id ?? '', 'sesskey' => sesskey()]
+    ))->out(false),
     'reloadurl' => $url->out(false),
     'returnurl' => $returnurl ? (new moodle_url($returnurl))->out(false) : null,
 ];

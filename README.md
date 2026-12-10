@@ -1,138 +1,120 @@
-# Qawana proctoring · `quizaccess_qawana`
+# Qawana proctoring (quizaccess_qawana)
 
-Regla de acceso para cuestionarios de Moodle: el examen sólo se puede rendir
-dentro de la **app de escritorio Qawana**, y sólo si la institución tiene una
-licencia vigente en el SaaS de Qawana.
+Quiz access rule that only lets students take a quiz inside the **Qawana desktop app**,
+a proctoring app for macOS and Windows that runs AI checks on the student's own computer
+and reports incidents back to Moodle.
 
-Se instala en `mod/quiz/accessrule/qawana`. Requiere **Moodle 4.5 LTS** o
-posterior (probado en 4.5 y 5.3.2) y la extensión `sodium` de PHP (incluida desde PHP 7.2).
+## Short description
 
-## Cómo funciona
+Proctored quizzes: the quiz can only be attempted in the Qawana desktop app, and teachers
+review incidents, captures and recordings from a report inside Moodle.
 
-1. La institución se registra en el panel de Qawana y recibe un **código de
-   registro** de un solo uso.
-2. El administrador de Moodle lo pega en *Administración del sitio → Plugins →
-   Reglas de acceso a cuestionarios → Qawana proctoring*. El plugin registra el
-   sitio, guarda su secreto y la clave pública de firma, y descarga la licencia.
-3. La licencia es un token firmado con Ed25519 que el plugin **verifica sin
-   conexión** (`classes/local/license.php`). Una tarea programada la renueva
-   cada 6 horas.
-4. En cada cuestionario se activa *Require Qawana desktop app*. Si el estudiante
-   entra desde un navegador, ve el botón **Open in Qawana** (POST con
-   `sesskey`). `launch.php` crea un lanzamiento de un solo uso en el SaaS y
-   abre la app con `qawana://launch?token=…`; si la app no se abre, muestra el
-   código de respaldo **QW-XXXX-XXXX**.
-5. La app canjea el lanzamiento y hace POST a `enter.php` con un token de
-   entrada de 60 s firmado por el SaaS. El plugin lo verifica sin conexión,
-   comprueba que ese estudiante pulsó el botón en este Moodle
-   (`quizaccess_qawana_launch`) y que el token no se usó antes
-   (`quizaccess_qawana_jti`), y entrega un **token de servicio web** del
-   servicio *Qawana desktop app*, restringido al curso y con vencimiento. La
-   app redibuja las preguntas con la API de Moodle; el cuestionario sólo se
-   puede intentar por servicios web con ese token, nunca desde el navegador.
-   Requisitos: *Habilitar servicios web*, protocolo REST y la capacidad
-   `webservice/rest:use` para estudiantes (igual que la app móvil de Moodle).
-   La función `quizaccess_qawana_get_exams` da a la app la lista "Mis
-   exámenes" del curso.
-6. Si el estudiante abrió la app primero, la app busca su institución y abre
-   `start.php` en el navegador: Moodle pide su inicio de sesión normal y lista
-   los cuestionarios con Qawana.
-7. A Qawana sólo se envía el id numérico del usuario y del cuestionario.
+## Full description
 
-Diseño completo: `docs/diseno-inicio-examen.md` en el monorepo.
+When *Require the Qawana desktop app* is enabled in a quiz, students cannot attempt it from a
+browser. The quiz page shows **Open in Qawana**: the plugin creates a single-use launch and the
+app opens the quiz through Moodle web services, with the quiz's own settings, overrides and
+access rules. During the exam the app locks the computer (full screen, single display, blocked
+key combinations and forbidden processes), verifies the student's identity and watches for
+incidents (no face, more than one person, phone, voices, leaving the window, extra displays,
+devices connected...).
 
-## Reporte de Qawana para docentes (0.5.0)
+Inside Moodle the plugin adds:
 
-En la página del cuestionario con Qawana activo, quien tenga la capacidad
-`quizaccess/qawana:viewreports` (profesor, profesor sin edición y gestor) ve el
-botón **Reporte de Qawana**:
+- A **Qawana proctoring** section in the quiz settings: proctoring profile (Strict, Standard,
+  Flexible, Open book) and individual controls, plus what to do with the grade when the attempt
+  has incidents (hold it until reviewed, annul it, or nothing).
+- Site settings where the institution sets the default profile and can lock any control for
+  every quiz.
+- A **Qawana report** per quiz: totals, filters and one row per attempt, with the timeline of
+  each attempt, camera and screen captures, room photos, the computer used and backup captures
+  of each question.
+- **Annul / revert / release grade** actions with a required reason, a full history table and
+  log events.
+- Optional **side recording** from the student's phone (second camera), watched or downloaded
+  from the report according to capabilities, and a *Qawana reviewer* role.
+- A copy of every evidence photo in the Moodle file storage, next to the attempt.
 
-- `report.php`: totales (intentos supervisados, incidencias, intentos con
-  incidencias, anulados), filtros (estudiante, tipo, mínimo de incidencias,
-  fechas, n.º de intento, estado, sólo con incidencias) y una fila por intento.
-- `attempt.php`: datos del intento, tarjetas de incidencias con la foto de la
-  cámara y la captura de pantalla, y la sección de anulación con su historial.
-- `evidence.php`: las imágenes se piden al SaaS con las credenciales del sitio
-  (`GET /v1/evidence/{id}`); el navegador nunca recibe el secreto.
+## Requirements and paid service
 
-Los datos vienen del SaaS (`GET /v1/sites/me/quizzes/{quiz}/sessions` y
-`GET /v1/exam-sessions/{id}/report`); el SaaS sólo guarda ids y aquí se cruzan
-con usuarios e intentos (por `attempt_id`, o por usuario y hora si la app es
-anterior a la que lo envía).
+- Moodle 4.5 LTS to 5.3 (tested on 4.5 and 5.3.2), PHP 8.1+ with the `sodium` extension
+  (bundled with PHP).
+- MySQL/MariaDB or PostgreSQL.
+- **A Qawana subscription.** The plugin is free and GPL, but it works together with the Qawana
+  service (exam sessions, evidence storage, identity checks and the desktop app), which is a
+  paid service for institutions. Institutions register at https://qawana.app and get a
+  single-use **registration code** for each Moodle site. A free trial is available.
+- Web services enabled with the REST protocol, and `webservice/rest:use` allowed for students
+  (the same requirement as the Moodle mobile app).
+- Moodle cron running (licence renewal, attempt review and evidence copy).
 
-**Anular examen** (`quizaccess/qawana:annulattempts`, profesor y gestor):
-formulario con detalle obligatorio y nota (0 por omisión, editable hasta la nota
-máxima). Pone esa nota al intento (`quiz_attempts.sumgrades`) y la pasa al libro
-de calificaciones. **Reversar anulación**: motivo obligatorio; devuelve la nota
-que tenía el intento. Todo queda en `quizaccess_qawana_annul` (quién, cuándo,
-motivo, nota antes y después) y en los registros (eventos `attempt_annulled` y
-`annulment_reverted`). Si Moodle recalifica el intento, la anulación vigente se
-vuelve a aplicar. Con método «calificación más alta», la nota final del
-estudiante sigue siendo la de su mejor intento no anulado.
+## Installation
 
-## Nota retenida por incidencias y fotos en Moodle (0.6.0)
+1. Install the ZIP from *Site administration > Plugins > Install plugins*, or unzip it into
+   `mod/quiz/accessrule/qawana` (`public/mod/quiz/accessrule/qawana` on Moodle 5.1+) and visit
+   *Site administration > Notifications*.
+2. Enable web services and the REST protocol (*Site administration > Server > Web services >
+   Overview*), and allow `webservice/rest:use` for the *Authenticated user* role.
+3. Go to *Site administration > Plugins > Activity modules > Quiz > Qawana proctoring*, enter
+   the Qawana service URL and paste the registration code. The site is linked and the first
+   licence is downloaded.
+4. In a quiz, open *Qawana proctoring* and enable *Require the Qawana desktop app*.
 
-- **Sección «Qawana Proctoring»** en los ajustes del cuestionario (0.6.2, plegable como la de
-  Safe Exam Browser) con todas las opciones de Qawana: «Exigir la app Qawana» y «Si el intento
-  tiene incidencias»: *Retener la calificación hasta revisar* (por omisión), *Anular el examen
-  (nota 0)* o *Ninguna acción automática*.
-- Al terminar el intento la nota queda **retenida** (el estudiante ve «Sin calificar»).
-  La tarea programada `process_attempts` (cada 2 minutos) consulta Qawana: sin
-  incidencias publica la nota sola; con incidencias la deja retenida (o anula con 0)
-  hasta que el docente pulse **Publicar calificación** (detalle obligatorio) o
-  **Anular examen** en el detalle del intento. El reporte muestra «Por revisar».
-- Las acciones automáticas quedan en el historial como «Qawana (automático)».
-  La revisión de cada intento está en `quizaccess_qawana_check`.
-- **Fotos en Moodle**: la misma tarea copia cada foto subida a Qawana al
-  almacenamiento de archivos de Moodle (`quizaccess_qawana` / `evidence`, contexto
-  del cuestionario, itemid = intento). `evidence.php` sirve la copia de Moodle y,
-  si aún no está, la descarga y la guarda.
-- Requiere el cron de Moodle activo.
+Students download the app from https://download.qawana.app/ (the URL can be changed in the
+settings).
 
-## Migrar desde quizaccess_kawana
+## How the app signs in (security)
 
-Hasta la 0.3.x el plugin se llamaba `quizaccess_kawana`. Moodle lo trata como
-un plugin distinto, así que:
+The app never receives the student's Moodle password.
 
-1. Copia esta carpeta en `mod/quiz/accessrule/qawana` y actualiza Moodle. Al
-   instalarse, `db/install.php` copia la URL del SaaS, el sitio vinculado, las
-   claves públicas y qué cuestionarios exigen la app.
-2. Borra `mod/quiz/accessrule/kawana` y desinstala el anterior en
-   Administración > Plugins, o con
-   `php admin/cli/uninstall_plugins.php --plugins=quizaccess_kawana --run`.
+1. The student, logged in to Moodle, clicks **Open in Qawana** (POST with `sesskey`).
+   `launch.php` stores a launch with a random reference and asks the Qawana service for a
+   `qawana://` link and a backup code.
+2. The app redeems the launch with the service and receives a `moodle_entry` token signed with
+   Ed25519, valid for 60 seconds, which it POSTs to `enter.php`.
+3. `enter.php` verifies the signature offline with the public keys stored at registration, the
+   audience (this site), that the launch belongs to that user and quiz and has not expired, and
+   that the token's `jti` was never used (`quizaccess_qawana_jti`).
+4. It then issues a token for the *Qawana desktop app* web service (`quizaccess_qawana_app`),
+   restricted to the quiz's course context and expiring with the launch. The access rule only
+   allows attempts made with that token, so the quiz cannot be taken from a browser.
 
-Los lanzamientos en curso se pierden (duran minutos): el estudiante pulsa de
-nuevo «Open in Qawana».
+## Personal data
+
+Described in the privacy provider (`classes/privacy/provider.php`). In short:
+
+- Sent to the Qawana service: user id, quiz id and attempt id; username and email (can be
+  turned off with *Send username and email*); proctoring events, camera and screen captures,
+  room photos, identity photos (face and ID document); technical details of the computer.
+- Stored by the Qawana recordings service when the second camera is used: video without audio.
+- Stored in Moodle: launches (a few hours), the review of each attempt, the annulment history
+  and a copy of the evidence photos. All of it is exported and deleted through the Privacy API.
+
+## Capabilities
+
+| Capability | Default roles |
+| --- | --- |
+| `quizaccess/qawana:viewreports` | Teacher, non-editing teacher, manager |
+| `quizaccess/qawana:annulattempts` | Teacher, manager |
+| `quizaccess/qawana:viewrecordings` | Teacher, non-editing teacher, manager |
+| `quizaccess/qawana:downloadrecordings` | Teacher, manager |
+
+## Languages
+
+The plugin ships with English. Spanish, Portuguese (Brazil), German, French and Italian are
+contributed through AMOS, Moodle's translation tool, and installed with the language packs.
 
 ## Tests
 
 ```bash
-vendor/bin/phpunit --testsuite quizaccess_qawana_testsuite
-# o, filtrando:
 vendor/bin/phpunit --filter quizaccess_qawana
 ```
 
-`tests/local/token_test.php` verifica un token firmado en Rust
-(`crates/qawana-license`, módulo `fixture_php`): si cambia el formato, cambian
-los dos a la vez.
+## Support
 
-## Pendiente
+- Issues: https://github.com/exducere/moodle-quizaccess_qawana/issues
+- Documentation: https://qawana.app
 
-- Mostrar en la página del botón si el lanzamiento ya se canjeó.
-- Mostrar a docentes el reporte de incidencias y la evidencia de cada intento.
-- `moodle-plugin-ci` (phpcs, phpunit, behat) en CI.
-- Traducciones vía AMOS; el plugin sólo trae `lang/en`, como exige el
-  directorio de Moodle.
+## License
 
-## Instalación
-
-Este repositorio es el plugin tal cual (los archivos están en la raíz). Se instala en
-`mod/quiz/accessrule/qawana` (en Moodle 5.1+ `public/mod/quiz/accessrule/qawana`):
-
-```bash
-git clone git@github.com:exducere/Qawana-Moodle-QuizAccessRule.git mod/quiz/accessrule/qawana
-```
-
-Luego se completa la instalación desde Administración del sitio > Notificaciones.
-
-Licencia: GNU GPL v3 o posterior (obligatoria para plugins de Moodle); ver `LICENSE`.
+Copyright 2026 Exducere Online. GNU GPL v3 or later, see `LICENSE`.

@@ -20,25 +20,26 @@ use mod_quiz\access_manager;
 use mod_quiz\quiz_settings;
 
 /**
- * El gestor de reglas de acceso de Moodle, con todas las reglas del cuestionario
- * (fechas con sus excepciones, intentos, contraseña, red, espera entre intentos…)
- * menos dos:
+ * Moodle's access rule manager, with every rule of the quiz
+ * (dates with overrides, attempts, password, network, delay between attempts...)
+ * except two:
  *
- * - la propia de Qawana, que sólo exige estar en la app (y así no hay recursión);
- * - la de Safe Exam Browser, cuyo prevent_access() cambia el diseño de la página y
- *   puede redirigir. Se evalúa aparte en {@see access::status()} sin efectos.
+ * - Qawana's own rule, which only requires the app (this avoids recursion);
+ * - Safe Exam Browser's rule, whose prevent_access() changes the page layout and
+ *   may redirect. It is evaluated separately, without side effects, in {@see access::status()}.
  *
  * @package    quizaccess_qawana
  * @copyright  2026 Exducere Online
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class access_check extends access_manager {
-
-    /** @var bool Safe Exam Browser estaba activo en el cuestionario. */
+    /** @var bool Safe Exam Browser was enabled in the quiz. */
     public $sebactive = false;
 
     /**
-     * @param quiz_settings $quizobj cuestionario con las excepciones del usuario ya aplicadas
+     * Builds the manager without the Qawana and Safe Exam Browser rules.
+     *
+     * @param quiz_settings $quizobj quiz with the user's overrides already applied
      * @param int $timenow
      * @param bool $canignoretimelimits
      */

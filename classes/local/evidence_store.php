@@ -13,30 +13,30 @@
 //
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
 namespace quizaccess_qawana\local;
 
 /**
- * Copia en Moodle de las fotos de evidencia de Qawana.
+ * Moodle copy of the Qawana evidence photos.
  *
- * Cada foto subida al SaaS se guarda también en el almacenamiento de archivos de
- * Moodle (componente quizaccess_qawana, área «evidence», contexto del
- * cuestionario, itemid = id del intento), para que la institución conserve la
- * evidencia junto al intento aunque el SaaS la borre o no esté disponible.
+ * Each photo uploaded to the service is also stored in the Moodle file storage
+ * (component quizaccess_qawana, area "evidence", quiz context, itemid = attempt id),
+ * so the institution keeps the evidence next to the attempt even if the service
+ * deletes it or is unavailable.
  *
  * @package    quizaccess_qawana
  * @copyright  2026 Exducere Online
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class evidence_store {
-
-    /** @var string Componente de los archivos. */
+    /** @var string File component. */
     const COMPONENT = 'quizaccess_qawana';
 
-    /** @var string Área de archivos. */
+    /** @var string File area. */
     const AREA = 'evidence';
 
     /**
-     * Nombre del archivo de una evidencia.
+     * File name of an evidence photo.
      *
      * @param string $evidenceid
      * @return string
@@ -46,24 +46,30 @@ class evidence_store {
     }
 
     /**
-     * La foto guardada en Moodle, o null.
+     * The photo stored in Moodle, or null.
      *
-     * @param \context $context contexto del cuestionario
+     * @param \context $context quiz context
      * @param int $attemptid
      * @param string $evidenceid
      * @return \stored_file|null
      */
     public static function get(\context $context, int $attemptid, string $evidenceid): ?\stored_file {
-        $file = get_file_storage()->get_file($context->id, self::COMPONENT, self::AREA, $attemptid, '/',
-            self::filename($evidenceid));
+        $file = get_file_storage()->get_file(
+            $context->id,
+            self::COMPONENT,
+            self::AREA,
+            $attemptid,
+            '/',
+            self::filename($evidenceid)
+        );
         return $file ?: null;
     }
 
     /**
-     * La foto guardada en Moodle; si aún no está, la descarga del SaaS y la guarda.
+     * The photo stored in Moodle; if it is not there yet, downloads it from the service and stores it.
      *
      * @param \context $context
-     * @param \stdClass $attempt fila de quiz_attempts
+     * @param \stdClass $attempt row from quiz_attempts
      * @param string $evidenceid
      * @param api_client $client
      * @return \stored_file
@@ -86,7 +92,7 @@ class evidence_store {
                 'mimetype' => 'image/jpeg',
             ], $bytes);
         } catch (\stored_file_creation_exception $e) {
-            // Otra petición la guardó al mismo tiempo.
+            // Another request stored it at the same time.
             $file = self::get($context, (int) $attempt->id, $evidenceid);
             if (!$file) {
                 throw $e;
@@ -96,19 +102,25 @@ class evidence_store {
     }
 
     /**
-     * Cuántas fotos del intento están guardadas en Moodle.
+     * How many photos of the attempt are stored in Moodle.
      *
      * @param \context $context
      * @param int $attemptid
      * @return int
      */
     public static function count(\context $context, int $attemptid): int {
-        return count(get_file_storage()->get_area_files($context->id, self::COMPONENT, self::AREA, $attemptid,
-            'filename', false));
+        return count(get_file_storage()->get_area_files(
+            $context->id,
+            self::COMPONENT,
+            self::AREA,
+            $attemptid,
+            'filename',
+            false
+        ));
     }
 
     /**
-     * Borra las fotos de un intento.
+     * Deletes the photos of an attempt.
      *
      * @param \context $context
      * @param int $attemptid

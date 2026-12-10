@@ -15,12 +15,11 @@
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
- * Servicio web que usa la app Qawana para dibujar el examen.
+ * Web service used by the Qawana app to render the exam.
  *
- * La app no recibe la contraseña del estudiante: canjea un token de entrada
- * firmado por Qawana en enter.php y obtiene un token de este servicio,
- * restringido al curso del cuestionario y con vencimiento. Sólo incluye las
- * funciones que necesita para rendir un cuestionario.
+ * The app never receives the student's password: it exchanges an entry token signed
+ * by Qawana in enter.php and gets a token for this service, restricted to the quiz
+ * course and with an expiry. It only includes the functions needed to attempt a quiz.
  *
  * @package    quizaccess_qawana
  * @copyright  2026 Exducere Online
@@ -32,7 +31,7 @@ defined('MOODLE_INTERNAL') || die();
 $functions = [
     'quizaccess_qawana_get_exams' => [
         'classname' => \quizaccess_qawana\external\get_exams::class,
-        'description' => 'Cuestionarios con Qawana del curso del lanzamiento (lista "Mis exámenes" de la app).',
+        'description' => 'Qawana quizzes in the course of the launch ("My exams" list of the app).',
         'type' => 'read',
         'services' => ['quizaccess_qawana_app'],
     ],

@@ -17,15 +17,14 @@
 namespace quizaccess_qawana\local;
 
 /**
- * Piezas de presentación del reporte: iconos, nombres de incidencias y formato de notas.
+ * Report presentation helpers: icons, incident names and grade format.
  *
  * @package    quizaccess_qawana
  * @copyright  2026 Exducere Online
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class ui {
-
-    /** @var array<string,string> Trazos SVG (24×24, línea) de los iconos. */
+    /** @var array<string,string> SVG paths (24x24, line) of the icons. */
     const ICONS = [
         'shield' => '<path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/>',
         'filter' => '<path d="M4 5h16l-6 7v6l-4 2v-8L4 5z"/>',
@@ -45,7 +44,7 @@ class ui {
     ];
 
     /**
-     * Icono SVG en línea (decorativo).
+     * Inline SVG icon (decorative).
      *
      * @param string $name
      * @return string
@@ -57,10 +56,10 @@ class ui {
     }
 
     /**
-     * Nombre de un tipo de incidencia.
+     * Name of an incident type.
      *
      * @param string $type
-     * @param \stdClass|null $details detalles del evento (label de la app como respaldo)
+     * @param \stdClass|null $details event details (the app label as a fallback)
      * @return string
      */
     public static function incident_name(string $type, ?\stdClass $details = null): string {
@@ -72,20 +71,23 @@ class ui {
     }
 
     /**
-     * Fecha del computador incorrecta (app 2026-12-06): cuánto y en qué sentido.
+     * Wrong computer date: by how much and in which direction.
      *
-     * @param \stdClass $d detalles del evento clock_skew
+     * @param \stdClass $d details of the clock_skew event
      * @return string
      */
     private static function clock_skew_description(\stdClass $d): string {
-        $span = function(int $ms): string {
+        $span = function (int $ms): string {
             $s = (int) round(abs($ms) / 1000);
             return $s >= 60 ? format_time($s) : $s . ' s';
         };
         $time = fn($iso) => $iso ? userdate(strtotime($iso), get_string('strftimedatetimeshort', 'core_langconfig')) : '-';
         if (!empty($d->lms_only)) {
-            return get_string('incidentdesc_clock_skew_lms', 'quizaccess_qawana',
-                (object) ['offset' => $span((int) ($d->moodle_vs_saas_ms ?? 0))]);
+            return get_string(
+                'incidentdesc_clock_skew_lms',
+                'quizaccess_qawana',
+                (object) ['offset' => $span((int) ($d->moodle_vs_saas_ms ?? 0))]
+            );
         }
         $ms = (int) (($d->phase ?? '') === 'changed' ? ($d->changed_by_ms ?? $d->offset_ms) : $d->offset_ms);
         $offset = ($ms > 0 ? '+' : '-') . $span($ms);
@@ -100,9 +102,62 @@ class ui {
     }
 
     /**
-     * Descripción de una incidencia para el docente.
+     * Text of an event in the timeline (same rules as the Qawana dashboard).
      *
-     * @param \stdClass $incident fila de report::incidents()
+     * @param \stdClass $event row from report::timeline()
+     * @return string
+     */
+    public static function event_name(\stdClass $event): string {
+        $d = $event->details ?? new \stdClass();
+        $sm = get_string_manager();
+        $type = $event->type;
+        if ($type === 'forbidden_object' && !empty($d->objects)) {
+            $names = array_map(fn($o) => s($o->name ?? ''), (array) $d->objects);
+            return get_string('incident_forbidden_object', 'quizaccess_qawana') . ': ' . implode(', ', $names);
+        }
+        if (
+            in_array($type, ['clock_skew', 'multiple_input_devices', 'input_device_connected', 'input_device_disconnected',
+                'glasses_declared'], true)
+                && !empty($d->label)
+        ) {
+            return s($d->label);
+        }
+        if ($type === 'multiple_displays' && !empty($d->count)) {
+            return get_string('event_multiple_displays_count', 'quizaccess_qawana', (object) [
+                'count' => (int) $d->count,
+                'mirrored' => !empty($d->mirrored)
+                    ? get_string('incidentdesc_multiple_displays_mirrored', 'quizaccess_qawana') : '',
+                'when' => get_string(($d->phase ?? '') === 'during_exam' ? 'incidentdesc_multiple_displays_during'
+                    : 'incidentdesc_multiple_displays_before', 'quizaccess_qawana'),
+            ]);
+        }
+        if ($type === 'biometric_review') {
+            return get_string(($event->status ?? $d->status ?? '') === 'approved' ? 'event_biometric_approved'
+                : 'event_biometric_rejected', 'quizaccess_qawana');
+        }
+        if ($sm->string_exists('event_' . $type, 'quizaccess_qawana')) {
+            return get_string('event_' . $type, 'quizaccess_qawana');
+        }
+        return self::incident_name($type, $d);
+    }
+
+    /**
+     * Level of an event in the timeline: serious, minor or informational.
+     *
+     * @param string $severity
+     * @return string serious | minor | info
+     */
+    public static function event_level(string $severity): string {
+        if (in_array($severity, ['critical', 'high'], true)) {
+            return 'serious';
+        }
+        return $severity === 'medium' ? 'minor' : 'info';
+    }
+
+    /**
+     * Description of an incident for the teacher.
+     *
+     * @param \stdClass $incident row from report::incidents()
      * @return string
      */
     public static function incident_description(\stdClass $incident): string {
@@ -114,13 +169,28 @@ class ui {
         } else if ($incident->type === 'clock_skew' && isset($d->offset_ms)) {
             $text = self::clock_skew_description($d);
         } else if ($incident->type === 'multiple_displays' && !empty($d->count)) {
-            // Una sola pantalla (app, 2026-12-07): cuántas y cuándo.
+            // Single display: how many and when.
             $text = get_string('incidentdesc_multiple_displays', 'quizaccess_qawana', (object) [
                 'count' => (int) $d->count,
                 'when' => get_string(($d->phase ?? '') === 'during_exam' ? 'incidentdesc_multiple_displays_during'
                     : 'incidentdesc_multiple_displays_before', 'quizaccess_qawana'),
-                'mirrored' => !empty($d->mirrored) ? get_string('incidentdesc_multiple_displays_mirrored', 'quizaccess_qawana') : '',
+                'mirrored' => !empty($d->mirrored)
+                    ? get_string('incidentdesc_multiple_displays_mirrored', 'quizaccess_qawana') : '',
             ]);
+        } else if ($incident->type === 'multiple_input_devices' && !empty($d->flags)) {
+            // Keyboards and mice: which signals and which devices were present at start.
+            $flags = array_map(fn($f) => get_string_manager()->string_exists('inputflag_' . $f, 'quizaccess_qawana')
+                ? get_string('inputflag_' . $f, 'quizaccess_qawana') : s($f), (array) $d->flags);
+            $devices = array_map(fn($x) => hardware::input_device($x), (array) ($d->devices ?? []));
+            $text = get_string('incidentdesc_multiple_input_devices', 'quizaccess_qawana', (object) [
+                'flags' => implode(', ', $flags),
+                'devices' => $devices ? implode('; ', $devices) : '-',
+            ]);
+        } else if (
+            in_array($incident->type, ['input_device_connected', 'input_device_disconnected'], true)
+                && !empty($d->device)
+        ) {
+            $text = get_string('incidentdesc_' . $incident->type, 'quizaccess_qawana', hardware::input_device($d->device));
         } else if ($incident->type === 'liveness_challenge' && !empty($d->gesture)) {
             $text = get_string('incidentdesc_liveness_challenge', 'quizaccess_qawana');
         } else if ($sm->string_exists('incidentdesc_' . $incident->type, 'quizaccess_qawana')) {
@@ -139,7 +209,7 @@ class ui {
     }
 
     /**
-     * Clase CSS por gravedad.
+     * CSS class by severity.
      *
      * @param string $severity
      * @return string
@@ -149,7 +219,7 @@ class ui {
     }
 
     /**
-     * Nota de un intento en la escala del cuestionario, p. ej. «48,50 / 60,00».
+     * Grade of an attempt in the quiz scale, e.g. "48.50 / 60.00".
      *
      * @param \stdClass $quiz
      * @param float|null $grade
@@ -163,9 +233,9 @@ class ui {
     }
 
     /**
-     * Motivo de una acción automática, guardado sin traducir: [[clave]] o [[clave:número]].
+     * Reason for an automatic action, stored untranslated: [[key]] or [[key:number]].
      *
-     * @param string $key cadena de quizaccess_qawana
+     * @param string $key string id in quizaccess_qawana
      * @param int|null $n
      * @return string
      */
@@ -174,14 +244,16 @@ class ui {
     }
 
     /**
-     * Texto de un motivo del historial, en el idioma de quien lo lee.
+     * Text of a history reason, in the reader's language.
      *
      * @param string $reason
      * @return string HTML
      */
     public static function reason(string $reason): string {
-        if (preg_match('/^\[\[([a-z_]+)(?::(\d+))?\]\]$/', $reason, $m)
-                && get_string_manager()->string_exists($m[1], 'quizaccess_qawana')) {
+        if (
+            preg_match('/^\[\[([a-z_]+)(?::(\d+))?\]\]$/', $reason, $m)
+                && get_string_manager()->string_exists($m[1], 'quizaccess_qawana')
+        ) {
             return s(get_string($m[1], 'quizaccess_qawana', isset($m[2]) ? (int) $m[2] : null));
         }
         return format_text($reason, FORMAT_PLAIN);

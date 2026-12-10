@@ -17,15 +17,14 @@
 namespace quizaccess_qawana\local;
 
 /**
- * Cliente HTTP del SaaS de Qawana (contrato: contracts/openapi.yaml).
+ * HTTP client for the Qawana service.
  *
  * @package    quizaccess_qawana
  * @copyright  2026 Exducere Online
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class api_client {
-
-    /** @var string URL base de la API, sin barra final. */
+    /** @var string Base URL of the API, without a trailing slash. */
     private string $baseurl;
 
     /**
@@ -39,9 +38,9 @@ class api_client {
     }
 
     /**
-     * Vincula este sitio con la institución dueña del código de registro.
+     * Links this site with the institution that owns the registration code.
      *
-     * @param string $code Código de un solo uso que da el panel del SaaS.
+     * @param string $code Single-use code given by the Qawana dashboard.
      */
     public function register_site(string $code): void {
         global $CFG;
@@ -59,43 +58,86 @@ class api_client {
     }
 
     /**
-     * Pide la licencia firmada vigente del sitio.
+     * Requests the site's current signed licence.
      *
-     * @return string Token de licencia.
+     * @return string Licence token.
      */
     public function fetch_license_token(): string {
         return $this->request('GET', '/v1/sites/me/license')->license_token;
     }
 
     /**
-     * Crea un lanzamiento de un solo uso (enlace qawana:// y código QW).
+     * Creates a single-use launch (qawana:// link and QW code).
      *
-     * Sólo se envía el id numérico del usuario, nunca nombre ni correo.
+     * Since 0.8.0 the student's username and email, and the quiz and course names, are also
+     * sent unless the administrator turns this off (setting "sendidentity").
      *
      * @param int $userid
      * @param int $quizid
      * @param int $cmid
-     * @param string $launchref Id aleatorio de la fila local; vuelve en el token de entrada.
+     * @param string $launchref Random id of the local row; it comes back in the entry token.
      * @param string $attempturl
-     * @param bool $preview vista previa de un docente (no cuenta en reportes del SaaS)
+     * @param bool $preview Teacher preview (not counted in the service reports).
+     * @param bool $spacephotos Whether the quiz asks for room photos.
+     * @param array|null $student username and email (null: not sent)
+     * @param array|null $quiz name, course_id and course_name (null: not sent)
      * @return \stdClass session_id, launch_id, launch_token, launch_url, token_expires_at, code, code_expires_at
      */
-    public function create_launch(int $userid, int $quizid, int $cmid, string $launchref, string $attempturl,
-            bool $preview = false): \stdClass {
-        return $this->request('POST', '/v1/launches', [
+    public function create_launch(
+        int $userid,
+        int $quizid,
+        int $cmid,
+        string $launchref,
+        string $attempturl,
+        bool $preview = false,
+        bool $spacephotos = true,
+        ?array $student = null,
+        ?array $quiz = null
+    ): \stdClass {
+        $body = [
             'moodle_user_id' => $userid,
             'quiz_id' => $quizid,
             'cmid' => $cmid,
             'launch_ref' => $launchref,
             'attempt_url' => $attempturl,
             'preview' => $preview,
-        ]);
+            // Exam room photos ("Environment" section of the quiz settings; the service also checks
+            // whether they are enabled for the institution).
+            'space_photos' => $spacephotos,
+        ];
+        if ($student !== null) {
+            $body['student'] = ['moodle_user_id' => $userid] + $student;
+        }
+        if ($quiz !== null) {
+            $body['quiz'] = ['quiz_id' => $quizid] + $quiz;
+        }
+        return $this->request('POST', '/v1/launches', $body);
     }
 
     /**
-     * Crea una sesión de examen (obsoleto: usar create_launch()).
+     * Ids of users and quizzes with Qawana exams whose names have not been sent yet.
      *
-     * @deprecated desde 0.2.0: ponía el token de sesión en la URL.
+     * @return \stdClass missing_user_ids, missing_quiz_ids
+     */
+    public function get_missing_directory(): \stdClass {
+        return $this->request('GET', '/v1/sites/me/directory');
+    }
+
+    /**
+     * Sends user and quiz names (at most 500 of each).
+     *
+     * @param array[] $users moodle_user_id, username, email
+     * @param array[] $quizzes quiz_id, name, course_id, course_name
+     * @return \stdClass users, quizzes (stored)
+     */
+    public function send_directory(array $users, array $quizzes): \stdClass {
+        return $this->request('POST', '/v1/sites/me/directory', ['users' => $users, 'quizzes' => $quizzes]);
+    }
+
+    /**
+     * Creates an exam session (obsolete: use create_launch()).
+     *
+     * @deprecated since 0.2.0: it put the session token in the URL.
      *
      * @param int $userid
      * @param int $quizid
@@ -111,7 +153,7 @@ class api_client {
     }
 
     /**
-     * Reporte de incidencias de una sesión.
+     * Incident report of a session.
      *
      * @param string $sessionid
      * @return \stdClass
@@ -121,7 +163,7 @@ class api_client {
     }
 
     /**
-     * Sesiones de Qawana de un cuestionario, con sus incidencias contadas.
+     * Qawana sessions of a quiz, with their incident counts.
      *
      * @param int $quizid
      * @return \stdClass[] session_id, moodle_user_id, attempt_id, status, first_event_at, last_event_at,
@@ -132,10 +174,28 @@ class api_client {
     }
 
     /**
-     * Imagen de evidencia (JPEG) guardada en el SaaS.
+     * Single-use token (60 s) to watch or download the side recording of an attempt.
+     * The caller has already checked the capability in Moodle; the recordings service logs who
+     * watched or downloaded it ($viewerid).
+     *
+     * @param int $attemptid quiz_attempts.id
+     * @param int $viewerid Moodle user who watches or downloads
+     * @param string $action view or download
+     * @return \stdClass token, url (player or download), expires_at
+     */
+    public function create_recording_access(int $attemptid, int $viewerid, string $action): \stdClass {
+        return $this->request('POST', '/v1/recordings/access-tokens', [
+            'attempt_id' => $attemptid,
+            'moodle_user_id' => $viewerid,
+            'action' => $action,
+        ]);
+    }
+
+    /**
+     * Evidence image (JPEG) stored by the service.
      *
      * @param string $evidenceid
-     * @return string bytes del JPEG
+     * @return string JPEG bytes
      */
     public function get_evidence(string $evidenceid): string {
         [$status, $raw] = $this->send('GET', '/v1/evidence/' . rawurlencode($evidenceid), null, true, 30);
@@ -146,7 +206,7 @@ class api_client {
     }
 
     /**
-     * Foto del espacio del examen de una sesión (frente, atrás, izquierda o derecha).
+     * Exam room photo of a session (front, back, left or right).
      *
      * @param string $sessionid
      * @param string $side
@@ -162,18 +222,18 @@ class api_client {
     }
 
     /**
-     * Registro biométrico adelantado (sin examen): QR y código para que el estudiante registre
-     * su rostro y su cédula con el teléfono en mobile.qawana.app.
+     * Early biometric registration (without an exam): QR and code so the student registers
+     * their face and ID document with their phone at mobile.qawana.app.
      *
-     * @param int $userid Usuario de Moodle.
-     * @return \stdClass required (false si ya tiene registro), checkin_id, url, short_url, code, qr_svg, expires_at
+     * @param int $userid Moodle user.
+     * @return \stdClass required (false if already registered), checkin_id, url, short_url, code, qr_svg, expires_at
      */
     public function create_enrollment_checkin(int $userid): \stdClass {
         return $this->request('POST', '/v1/sites/me/enrollment-checkins', ['moodle_user_id' => $userid]);
     }
 
     /**
-     * Estado del registro adelantado.
+     * Status of the early registration.
      *
      * @param string $checkinid
      * @return \stdClass state (waiting|connected|completed|expired), step, enrollment_done, expires_at
@@ -183,12 +243,12 @@ class api_client {
     }
 
     /**
-     * Petición JSON al SaaS.
+     * JSON request to the service.
      *
      * @param string $method
      * @param string $path
      * @param array|null $body
-     * @param bool $auth Añadir las credenciales del sitio.
+     * @param bool $auth Add the site credentials.
      * @return \stdClass
      */
     private function request(string $method, string $path, ?array $body = null, bool $auth = true): \stdClass {
@@ -202,14 +262,14 @@ class api_client {
     }
 
     /**
-     * Petición HTTP al SaaS.
+     * HTTP request to the service.
      *
      * @param string $method
      * @param string $path
      * @param array|null $body
-     * @param bool $auth Añadir las credenciales del sitio.
-     * @param int $timeout segundos
-     * @return array [código HTTP, cuerpo, errno de curl]
+     * @param bool $auth Add the site credentials.
+     * @param int $timeout seconds
+     * @return array [HTTP status, body, curl errno]
      */
     private function send(string $method, string $path, ?array $body, bool $auth, int $timeout = 15): array {
         global $CFG;

@@ -14,7 +14,7 @@
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
- * Formularios de anular y reversar en el detalle del intento (ventanas <dialog>).
+ * Annul and revert forms in the attempt detail (<dialog> windows).
  *
  * @module     quizaccess_qawana/attempt
  * @copyright  2026 Exducere Online
@@ -22,9 +22,28 @@
  */
 
 /**
- * Abre cada ventana con su botón y exige un detalle que no sea sólo espacios.
+ * Opens each dialog from its button and requires details that are not only spaces.
  */
 export const init = () => {
+    // Collapsible blocks: a single button label, "Show" when collapsed and "Hide" when expanded.
+    document.querySelectorAll('details.qawana-fold').forEach((fold) => {
+        const sync = () => {
+            fold.querySelector('.qawana-toggle-show')?.classList.toggle('d-none', fold.open);
+            fold.querySelector('.qawana-toggle-hide')?.classList.toggle('d-none', !fold.open);
+        };
+        fold.addEventListener('toggle', sync);
+        sync();
+    });
+    // A missing photo (for example, a side of the room that was not taken) leaves no gap.
+    document.querySelectorAll('.qawana-timeline-photo img').forEach((img) => {
+        const hide = () => {
+            img.parentNode.hidden = true;
+        };
+        if (img.complete && img.naturalWidth === 0) {
+            hide();
+        }
+        img.addEventListener('error', hide);
+    });
     document.querySelectorAll('[data-qawana-open]').forEach((button) => {
         const dialog = document.getElementById(button.dataset.qawanaOpen);
         if (!dialog || typeof dialog.showModal !== 'function') {

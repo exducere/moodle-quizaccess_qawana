@@ -15,14 +15,13 @@
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
- * Empezar el examen en Qawana: tres pasos en tarjetas (copiar el código,
- * descargar Qawana, abrir Qawana).
+ * Start the exam in Qawana: three steps shown as cards (copy the code, download
+ * Qawana, open Qawana).
  *
- * GET muestra los pasos con el botón «Generar código»; POST (con sesskey) crea
- * el lanzamiento en el SaaS y muestra el código QW-XXXX-XXXX y el enlace
- * qawana://. No se abre la app sola: si no está instalada, el navegador
- * mostraría un error antes de que el estudiante la descargue.
- * Ver docs/diseno-inicio-examen.md.
+ * GET shows the steps with the "Generate code" button; POST (with sesskey) creates
+ * the launch in the service and shows the QW-XXXX-XXXX code and the qawana:// link.
+ * The app is not opened automatically: if it is not installed, the browser would
+ * show an error before the student can download it.
  *
  * @package    quizaccess_qawana
  * @copyright  2026 Exducere Online
@@ -39,7 +38,7 @@ $cmid = required_param('cmid', PARAM_INT);
 [$course, $cm] = get_course_and_cm_from_cmid($cmid, 'quiz');
 require_login($course, false, $cm);
 $context = context_module::instance($cm->id);
-// Estudiantes (rendir) o docentes y administradores (vista previa).
+// Students (attempt) or teachers and administrators (preview).
 if (!launcher::can_launch($context, (int) $USER->id)) {
     require_capability('mod/quiz:attempt', $context);
 }
@@ -63,24 +62,38 @@ $data = [
     'preview' => $preview,
 ];
 
-// Lo mismo que decide Moodle: excepciones (overrides), reglas de acceso del cuestionario y
-// condiciones de disponibilidad. Si Moodle no deja rendirlo ahora, no se crea el código.
+// Same decision as Moodle: overrides, quiz access rules and availability
+// conditions. If Moodle does not allow the attempt now, no code is created.
 $status = access::status($cm, (int) $USER->id);
 if (!$status['canstart']) {
     $data['blocked'] = true;
     $data['reasons'] = array_map(fn($r) => ['text' => $r], $status['blockedreasons']);
     $data['backurl'] = (new moodle_url('/mod/quiz/view.php', ['id' => $cmid]))->out(false);
 } else if (!data_submitted() || !confirm_sesskey()) {
-    // GET: un enlace o una precarga no crean lanzamientos; hace falta pulsar.
-    $data['generateform'] = quizaccess_qawana::launch_button($cmid,
-        get_string($preview ? 'previewgenerate' : 'generatecode', 'quizaccess_qawana'), 'btn btn-primary qawana-btn');
+    // GET: a link or a prefetch must not create launches; a click is required.
+    $data['generateform'] = quizaccess_qawana::launch_button(
+        $cmid,
+        get_string($preview ? 'previewgenerate' : 'generatecode', 'quizaccess_qawana'),
+        'btn btn-primary qawana-btn'
+    );
 } else {
     $launch = launcher::create($cm, (int) $USER->id);
     $data['code'] = $launch->code;
     $data['expires'] = userdate((int) $launch->code_expires_at, get_string('strftimetime', 'langconfig'));
     $data['launchurl'] = $launch->launch_url;
-    $data['againform'] = quizaccess_qawana::launch_button($cmid,
-        get_string('launchagain', 'quizaccess_qawana'), 'btn btn-link p-0 qawana-link');
+    // The page goes back to the quiz start when the app uses the code or the attempt finishes.
+    if (!empty($launch->launchid)) {
+        $data['statusurl'] = (new moodle_url(
+            '/mod/quiz/accessrule/qawana/launchstatus.php',
+            ['id' => $launch->launchid, 'sesskey' => sesskey()]
+        ))->out(false);
+        $data['viewurl'] = (new moodle_url('/mod/quiz/view.php', ['id' => $cmid]))->out(false);
+    }
+    $data['againform'] = quizaccess_qawana::launch_button(
+        $cmid,
+        get_string('launchagain', 'quizaccess_qawana'),
+        'btn btn-link p-0 qawana-link'
+    );
 }
 
 echo $OUTPUT->header();

@@ -19,19 +19,18 @@ namespace quizaccess_qawana\event;
 use mod_quiz\quiz_settings;
 
 /**
- * Un docente anuló un intento desde el reporte de Qawana.
+ * A teacher annulled an attempt from the Qawana report.
  *
  * @package    quizaccess_qawana
  * @copyright  2026 Exducere Online
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class attempt_annulled extends \core\event\base {
-
     /**
-     * Crea el evento desde la fila del historial.
+     * Creates the event from the history row.
      *
      * @param quiz_settings $quizobj
-     * @param \stdClass $row fila de quizaccess_qawana_annul
+     * @param \stdClass $row row from quizaccess_qawana_annul
      * @return self
      */
     public static function create_from_row(quiz_settings $quizobj, \stdClass $row): self {
@@ -48,7 +47,7 @@ class attempt_annulled extends \core\event\base {
     }
 
     /**
-     * Datos fijos del evento.
+     * Static event data.
      */
     protected function init() {
         $this->data['crud'] = 'u';
@@ -57,7 +56,7 @@ class attempt_annulled extends \core\event\base {
     }
 
     /**
-     * Nombre del evento.
+     * Event name.
      *
      * @return string
      */
@@ -66,28 +65,31 @@ class attempt_annulled extends \core\event\base {
     }
 
     /**
-     * Descripción para los registros.
+     * Description for the logs.
      *
      * @return string
      */
     public function get_description() {
         $grade = $this->other['grade'] === null ? '-' : format_float($this->other['grade'], 2);
-        $who = $this->userid ? "El usuario con id '$this->userid'" : 'Qawana (automático)';
-        return "{$who} anuló el intento con id '$this->objectid' del usuario con id '$this->relateduserid' y le puso la nota {$grade} (cuestionario con id de módulo '$this->contextinstanceid').";
+        $who = $this->userid ? "The user with id '$this->userid'" : 'Qawana (automatic)';
+        return "{$who} annulled the attempt with id '$this->objectid' of the user with id '$this->relateduserid' " .
+            "and set the grade to {$grade} (quiz with course module id '$this->contextinstanceid').";
     }
 
     /**
-     * Enlace al detalle del intento en el reporte de Qawana.
+     * Link to the attempt detail in the Qawana report.
      *
      * @return \moodle_url
      */
     public function get_url() {
-        return new \moodle_url('/mod/quiz/accessrule/qawana/attempt.php',
-            ['cmid' => $this->contextinstanceid, 'attemptid' => $this->objectid]);
+        return new \moodle_url(
+            '/mod/quiz/accessrule/qawana/attempt.php',
+            ['cmid' => $this->contextinstanceid, 'attemptid' => $this->objectid]
+        );
     }
 
     /**
-     * Validación de los datos.
+     * Data validation.
      */
     protected function validate_data() {
         parent::validate_data();
@@ -100,7 +102,7 @@ class attempt_annulled extends \core\event\base {
     }
 
     /**
-     * Correspondencia de ids al restaurar copias de seguridad.
+     * Id mapping when restoring backups.
      *
      * @return array
      */
@@ -109,7 +111,7 @@ class attempt_annulled extends \core\event\base {
     }
 
     /**
-     * Correspondencia de otros ids.
+     * Mapping of other ids.
      *
      * @return array
      */

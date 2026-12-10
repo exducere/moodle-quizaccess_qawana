@@ -17,16 +17,15 @@
 namespace quizaccess_qawana\task;
 
 /**
- * Tarea programada: borra lanzamientos y tokens de entrada vencidos.
+ * Scheduled task: deletes expired launches and entry tokens.
  *
  * @package    quizaccess_qawana
  * @copyright  2026 Exducere Online
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class cleanup_launches extends \core\task\scheduled_task {
-
     /**
-     * Nombre de la tarea.
+     * Task name.
      *
      * @return string
      */
@@ -35,7 +34,7 @@ class cleanup_launches extends \core\task\scheduled_task {
     }
 
     /**
-     * Ejecuta la tarea.
+     * Runs the task.
      */
     public function execute() {
         \quizaccess_qawana\local\launcher::cleanup();

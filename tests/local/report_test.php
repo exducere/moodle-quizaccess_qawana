@@ -17,7 +17,7 @@
 namespace quizaccess_qawana\local;
 
 /**
- * Pruebas del cruce de sesiones de Qawana con los intentos y de los filtros del reporte.
+ * Tests for joining Qawana sessions with attempts and for the report filters.
  *
  * @package    quizaccess_qawana
  * @copyright  2026 Exducere Online
@@ -25,7 +25,6 @@ namespace quizaccess_qawana\local;
  * @covers     \quizaccess_qawana\local\report
  */
 final class report_test extends \advanced_testcase {
-
     public function test_match_attempt_by_id_then_by_time(): void {
         $a1 = (object) ['id' => 10, 'timestart' => 1000, 'timefinish' => 2000];
         $a2 = (object) ['id' => 11, 'timestart' => 5000, 'timefinish' => 6000];
@@ -42,13 +41,30 @@ final class report_test extends \advanced_testcase {
         $this->assertTrue(report::is_incident((object) ['type' => 'face_missing', 'severity' => 'high']));
         $this->assertTrue(report::is_incident((object) ['type' => 'gaze_away', 'severity' => 'medium']));
         $this->assertFalse(report::is_incident((object) ['type' => 'connection_interrupted', 'severity' => 'low']));
+        $this->assertFalse(report::is_incident((object) ['type' => 'answer_snapshot', 'severity' => 'medium']));
         $this->assertFalse(report::is_incident((object) ['type' => 'incident_acknowledged', 'severity' => 'high']));
+    }
+
+    public function test_timeline_names_and_levels(): void {
+        $ev = fn($type, $details = []) => (object) ['type' => $type, 'details' => (object) $details];
+        $this->assertSame(get_string('event_recording_started', 'quizaccess_qawana'), ui::event_name($ev('recording_started')));
+        $this->assertSame(get_string('incident_face_covered', 'quizaccess_qawana'), ui::event_name($ev('face_covered')));
+        $this->assertStringContainsString('cell phone', ui::event_name($ev(
+            'forbidden_object',
+            ['objects' => [(object) ['name' => 'cell phone']]]
+        )));
+        $label = 'Three or more keyboards';
+        $this->assertSame($label, ui::event_name($ev('multiple_input_devices', ['label' => $label])));
+        $this->assertSame('serious', ui::event_level('high'));
+        $this->assertSame('serious', ui::event_level('critical'));
+        $this->assertSame('minor', ui::event_level('medium'));
+        $this->assertSame('info', ui::event_level('low'));
     }
 
     public function test_filters_and_totals(): void {
         $this->resetAfterTest();
         $u1 = $this->getDataGenerator()->create_user(['firstname' => 'Erick', 'lastname' => 'Pinta', 'username' => 'epinta']);
-        $u2 = $this->getDataGenerator()->create_user(['firstname' => 'Jahir', 'lastname' => 'Guzmán', 'username' => 'jguzman']);
+        $u2 = $this->getDataGenerator()->create_user(['firstname' => 'Jahir', 'lastname' => 'Guzman', 'username' => 'jguzman']);
         $rows = [
             (object) ['user' => $u1, 'incident_count' => 5, 'types' => ['face_not_centered' => 3, 'gaze_away' => 2],
                 'time' => 1000, 'attempt' => (object) ['attempt' => 1], 'annul' => (object) ['id' => 1, 'action' => 'annul']],
@@ -67,6 +83,9 @@ final class report_test extends \advanced_testcase {
         $this->assertCount(1, report::filter($rows, ['status' => 'valid']));
         $this->assertSame($u2, report::filter($rows, [])[0]->user);
         $this->assertSame($u1, report::filter($rows, ['sort' => 'asc'])[0]->user);
-        $this->assertSame(['monitored' => 3, 'incidents' => 7, 'withincidents' => 2, 'annulled' => 1, 'held' => 1], report::totals($rows));
+        $this->assertSame(
+            ['monitored' => 3, 'incidents' => 7, 'withincidents' => 2, 'annulled' => 1, 'held' => 1],
+            report::totals($rows)
+        );
     }
 }

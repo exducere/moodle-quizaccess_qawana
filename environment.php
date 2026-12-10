@@ -15,10 +15,9 @@
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
- * Foto del espacio del examen de un intento (cada examen tiene las suyas), sólo para
- * quien puede ver el reporte de este cuestionario. La imagen vive cifrada en el
- * servicio biométrico de Qawana; se pide con las credenciales del sitio, que nunca
- * llegan al navegador, y no se guarda en Moodle.
+ * Exam room photo of an attempt (each exam has its own), only for users who can view the
+ * report of this quiz. The image is stored encrypted by the Qawana biometric service; it is
+ * requested with the site credentials, which never reach the browser, and is not stored in Moodle.
  *
  * @package    quizaccess_qawana
  * @copyright  2026 Exducere Online
@@ -32,6 +31,8 @@ use quizaccess_qawana\local\page;
 use quizaccess_qawana\local\report;
 
 $cmid = required_param('cmid', PARAM_INT);
+[$course, $cm] = get_course_and_cm_from_cmid($cmid, 'quiz');
+require_login($course, false, $cm);
 $sessionid = required_param('session', PARAM_ALPHANUMEXT);
 $side = required_param('side', PARAM_ALPHA);
 $quizobj = page::require_quiz($cmid);
@@ -41,7 +42,7 @@ if (!in_array($side, ['front', 'back', 'left', 'right'], true)) {
     throw new moodle_exception('environmentnotfound', 'quizaccess_qawana');
 }
 $client = new api_client();
-// La sesión tiene que ser de este cuestionario (session_report lo comprueba).
+// The session must belong to this quiz (session_report checks it).
 (new report($quizobj, $client))->session_report($sessionid);
 $bytes = $client->get_environment($sessionid, $side);
 

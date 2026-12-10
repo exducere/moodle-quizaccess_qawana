@@ -17,7 +17,7 @@
 {{!
     @template quizaccess_qawana/identity
 
-    Registro biométrico adelantado: QR y código para continuar en el teléfono.
+    Early biometric registration: QR and code to continue on the phone.
 
     Example context (json):
     {
@@ -59,28 +59,29 @@
 (function() {
     var status = document.querySelector('[data-qawana-identity-status]');
     var steps = {
-        consent: "{{#quote}}{{#str}} identitystep_consent, quizaccess_qawana {{/str}}{{/quote}}",
-        face: "{{#quote}}{{#str}} identitystep_face, quizaccess_qawana {{/str}}{{/quote}}",
-        document: "{{#quote}}{{#str}} identitystep_document, quizaccess_qawana {{/str}}{{/quote}}",
-        uploading: "{{#quote}}{{#str}} identitystep_uploading, quizaccess_qawana {{/str}}{{/quote}}"
+        consent: {{#quote}}{{#str}} identitystep_consent, quizaccess_qawana {{/str}}{{/quote}},
+        face: {{#quote}}{{#str}} identitystep_face, quizaccess_qawana {{/str}}{{/quote}},
+        document: {{#quote}}{{#str}} identitystep_document, quizaccess_qawana {{/str}}{{/quote}},
+        uploading: {{#quote}}{{#str}} identitystep_uploading, quizaccess_qawana {{/str}}{{/quote}}
     };
-    var expired = "{{#quote}}{{#str}} identityexpired, quizaccess_qawana {{/str}}{{/quote}}";
+    var expired = {{#quote}}{{#str}} identityexpired, quizaccess_qawana {{/str}}{{/quote}};
     var tick = function() {
         fetch("{{{pollurl}}}", {credentials: 'same-origin', cache: 'no-store'}).then(function(r) {
             return r.json();
         }).then(function(s) {
             if (s.state === 'completed') {
                 window.location.href = "{{{reloadurl}}}";
-                return;
+                return null;
             }
             if (s.state === 'expired') {
                 status.innerHTML = '<a href="{{{reloadurl}}}">' + expired + '</a>';
-                return;
+                return null;
             }
             if (s.state === 'connected' && s.step && steps[s.step]) {
                 status.textContent = steps[s.step];
             }
             setTimeout(tick, 3000);
+            return null;
         }).catch(function() {
             setTimeout(tick, 5000);
         });

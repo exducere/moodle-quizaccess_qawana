@@ -20,49 +20,47 @@ use mod_quiz\quiz_attempt;
 use mod_quiz\quiz_settings;
 
 /**
- * Anulación y retención de la nota de intentos desde el reporte de Qawana.
+ * Annulment and holding of attempt grades from the Qawana report.
  *
- * Anular pone al intento la nota que elige el docente (0 por omisión) y la
- * pasa al libro de calificaciones; reversar devuelve la nota que el intento
- * sacó. Retener deja el intento sin calificación (como «pendiente de
- * calificar») hasta que el docente revisa las incidencias y la publica o anula
- * el examen. Cada cambio queda en quizaccess_qawana_annul con quién, cuándo y
- * el motivo (obligatorio), y como evento en los registros. Las acciones
- * automáticas de Qawana se guardan con actorid 0.
+ * Annulling gives the attempt the grade chosen by the teacher (0 by default) and
+ * pushes it to the gradebook; reverting restores the grade the attempt earned.
+ * Holding leaves the attempt ungraded (like "requires grading") until the teacher
+ * reviews the incidents and releases the grade or annuls the attempt. Every change
+ * is stored in quizaccess_qawana_annul with who, when and the (required) reason,
+ * and logged as an event. Automatic Qawana actions are stored with actorid 0.
  *
- * La nota se guarda en quiz_attempts.sumgrades (escala de puntos del
- * cuestionario); si Moodle recalifica el intento o se califica una pregunta a
- * mano, el estado vigente se vuelve a aplicar.
+ * The grade is stored in quiz_attempts.sumgrades (quiz marks scale) and the final
+ * grade is then recomputed with the quiz grade calculator; if Moodle regrades the
+ * attempt or a question is graded manually, the current state is applied again.
  *
  * @package    quizaccess_qawana
  * @copyright  2026 Exducere Online
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class annulment {
-
-    /** @var string Tabla del historial. */
+    /** @var string History table. */
     const TABLE = 'quizaccess_qawana_annul';
 
-    /** @var string Acción: anular. */
+    /** @var string Action: annul. */
     const ANNUL = 'annul';
 
-    /** @var string Acción: reversar la anulación. */
+    /** @var string Action: revert the annulment. */
     const REVERT = 'revert';
 
-    /** @var string Acción: retener la nota hasta revisar las incidencias. */
+    /** @var string Action: hold the grade until the incidents are reviewed. */
     const HOLD = 'hold';
 
-    /** @var string Acción: publicar la nota retenida. */
+    /** @var string Action: release the held grade. */
     const RELEASE = 'release';
 
-    /** @var int actorid de las acciones automáticas de Qawana. */
+    /** @var int actorid of automatic Qawana actions. */
     const SYSTEM = 0;
 
-    /** @var int Largo mínimo del detalle (obligatorio) al anular, reversar o publicar. */
+    /** @var int Minimum length of the (required) details when annulling, reverting or releasing. */
     const MIN_REASON = 5;
 
     /**
-     * Historial de un intento, del más antiguo al más nuevo.
+     * History of an attempt, oldest first.
      *
      * @param int $attemptid
      * @return \stdClass[]
@@ -73,10 +71,10 @@ class annulment {
     }
 
     /**
-     * Estado vigente (anulado o retenido) de cada intento del cuestionario.
+     * Current state (annulled or held) of each attempt in the quiz.
      *
      * @param int $quizid
-     * @return \stdClass[] última fila del historial por attemptid, sólo si es annul u hold
+     * @return \stdClass[] latest history row per attemptid, only if it is annul or hold
      */
     public static function active_for_quiz(int $quizid): array {
         global $DB;
@@ -88,7 +86,7 @@ class annulment {
     }
 
     /**
-     * Última acción del historial del intento, o null.
+     * Latest action in the attempt history, or null.
      *
      * @param int $attemptid
      * @return \stdClass|null
@@ -99,7 +97,7 @@ class annulment {
     }
 
     /**
-     * La anulación vigente de un intento, o null.
+     * Current annulment of an attempt, or null.
      *
      * @param int $attemptid
      * @return \stdClass|null
@@ -110,7 +108,7 @@ class annulment {
     }
 
     /**
-     * La retención vigente de un intento, o null.
+     * Current hold of an attempt, or null.
      *
      * @param int $attemptid
      * @return \stdClass|null
@@ -121,17 +119,22 @@ class annulment {
     }
 
     /**
-     * Anula un intento terminado y le pone la nota indicada (también si estaba retenido).
+     * Annuls a finished attempt and sets the given grade (also if it was held).
      *
      * @param quiz_settings $quizobj
-     * @param \stdClass $attempt fila de quiz_attempts
-     * @param float $grade nota en la escala del cuestionario (0 … nota máxima)
-     * @param string $reason detalle obligatorio
-     * @param int|null $actorid quién anula (null: el usuario actual; 0: Qawana)
-     * @return \stdClass fila del historial
+     * @param \stdClass $attempt row from quiz_attempts
+     * @param float $grade grade in the quiz scale (0 ... maximum grade)
+     * @param string $reason required details
+     * @param int|null $actorid who annuls (null: current user; 0: Qawana)
+     * @return \stdClass history row
      */
-    public static function annul(quiz_settings $quizobj, \stdClass $attempt, float $grade, string $reason,
-            ?int $actorid = null): \stdClass {
+    public static function annul(
+        quiz_settings $quizobj,
+        \stdClass $attempt,
+        float $grade,
+        string $reason,
+        ?int $actorid = null
+    ): \stdClass {
         $quiz = $quizobj->get_quiz();
         self::check_reason($reason);
         self::check_finished($attempt);
@@ -148,13 +151,13 @@ class annulment {
     }
 
     /**
-     * Reversa la anulación vigente: el intento vuelve a la nota que sacó.
+     * Reverts the current annulment: the attempt gets back the grade it earned.
      *
      * @param quiz_settings $quizobj
-     * @param \stdClass $attempt fila de quiz_attempts
-     * @param string $reason detalle obligatorio
+     * @param \stdClass $attempt row from quiz_attempts
+     * @param string $reason required details
      * @param int|null $actorid
-     * @return \stdClass fila del historial
+     * @return \stdClass history row
      */
     public static function revert(quiz_settings $quizobj, \stdClass $attempt, string $reason, ?int $actorid = null): \stdClass {
         self::check_reason($reason);
@@ -162,25 +165,36 @@ class annulment {
             throw new \moodle_exception('notannulled', 'quizaccess_qawana');
         }
         $earned = self::earned($attempt);
-        $row = self::record($quizobj, $attempt, self::REVERT, $reason,
-            self::to_grade($quizobj->get_quiz(), $earned), $earned, $actorid);
+        $row = self::record(
+            $quizobj,
+            $attempt,
+            self::REVERT,
+            $reason,
+            self::to_grade($quizobj->get_quiz(), $earned),
+            $earned,
+            $actorid
+        );
         \quizaccess_qawana\event\annulment_reverted::create_from_row($quizobj, $row)->trigger();
         return $row;
     }
 
     /**
-     * Retiene la nota de un intento terminado: queda sin calificación hasta que se revise.
+     * Holds the grade of a finished attempt: it stays ungraded until reviewed.
      *
-     * No hace nada si el intento ya está anulado o retenido.
+     * Does nothing if the attempt is already annulled or held.
      *
      * @param quiz_settings $quizobj
      * @param \stdClass $attempt
      * @param string $reason
-     * @param int|null $actorid por omisión Qawana (automático)
-     * @return \stdClass|null fila del historial, o null si no cambió nada
+     * @param int|null $actorid defaults to Qawana (automatic)
+     * @return \stdClass|null history row, or null if nothing changed
      */
-    public static function hold(quiz_settings $quizobj, \stdClass $attempt, string $reason,
-            ?int $actorid = self::SYSTEM): ?\stdClass {
+    public static function hold(
+        quiz_settings $quizobj,
+        \stdClass $attempt,
+        string $reason,
+        ?int $actorid = self::SYSTEM
+    ): ?\stdClass {
         $last = self::last((int) $attempt->id);
         if ($last && ($last->action === self::ANNUL || $last->action === self::HOLD)) {
             return null;
@@ -192,7 +206,7 @@ class annulment {
     }
 
     /**
-     * Agrega una nota al historial de un intento retenido (p. ej. «3 incidencias por revisar»), sin cambiar su estado.
+     * Adds a note to the history of a held attempt (e.g. "3 incidents to review") without changing its state.
      *
      * @param quiz_settings $quizobj
      * @param \stdClass $attempt
@@ -207,13 +221,13 @@ class annulment {
     }
 
     /**
-     * Publica la nota retenida: el intento recibe la nota que sacó.
+     * Releases the held grade: the attempt gets the grade it earned.
      *
      * @param quiz_settings $quizobj
      * @param \stdClass $attempt
-     * @param string $reason detalle obligatorio
-     * @param int|null $actorid null: el usuario actual; 0: Qawana
-     * @return \stdClass fila del historial
+     * @param string $reason required details
+     * @param int|null $actorid null: current user; 0: Qawana
+     * @return \stdClass history row
      */
     public static function release(quiz_settings $quizobj, \stdClass $attempt, string $reason, ?int $actorid = null): \stdClass {
         self::check_reason($reason);
@@ -221,16 +235,23 @@ class annulment {
             throw new \moodle_exception('notheld', 'quizaccess_qawana');
         }
         $earned = self::earned($attempt);
-        $row = self::record($quizobj, $attempt, self::RELEASE, $reason,
-            self::to_grade($quizobj->get_quiz(), $earned), $earned, $actorid);
+        $row = self::record(
+            $quizobj,
+            $attempt,
+            self::RELEASE,
+            $reason,
+            self::to_grade($quizobj->get_quiz(), $earned),
+            $earned,
+            $actorid
+        );
         \quizaccess_qawana\event\grade_released::create_from_row($quizobj, $row)->trigger();
         return $row;
     }
 
     /**
-     * Si Moodle recalificó un intento anulado o retenido, vuelve a aplicar su estado.
+     * If Moodle regraded an annulled or held attempt, applies its state again.
      *
-     * @param \core\event\base $event attempt_regraded (objectid = intento) o question_manually_graded (other.attemptid)
+     * @param \core\event\base $event attempt_regraded (objectid = attempt) or question_manually_graded (other.attemptid)
      */
     public static function on_attempt_regraded(\core\event\base $event): void {
         global $DB;
@@ -246,12 +267,12 @@ class annulment {
     }
 
     /**
-     * Comprueba los intentos anulados o retenidos del cuestionario y corrige los que perdieron su estado
-     * (p. ej. tras «Recalcular calificaciones» al cambiar la puntuación de las preguntas).
+     * Checks the annulled or held attempts of the quiz and fixes those that lost their state
+     * (e.g. after "Regrade" when question marks change).
      *
      * @param quiz_settings $quizobj
-     * @param \stdClass[] $attempts filas de quiz_attempts por id
-     * @param \stdClass[] $active estado vigente por attemptid (active_for_quiz)
+     * @param \stdClass[] $attempts rows from quiz_attempts by id
+     * @param \stdClass[] $active current state by attemptid (active_for_quiz)
      */
     public static function reapply_all(quiz_settings $quizobj, array $attempts, array $active): void {
         foreach ($active as $attemptid => $row) {
@@ -262,7 +283,7 @@ class annulment {
     }
 
     /**
-     * Pone la nota de la anulación (o la quita si está retenido) si el intento ya no la tiene.
+     * Sets the annulment grade (or clears it if held) when the attempt no longer has it.
      *
      * @param quiz_settings $quizobj
      * @param \stdClass $attempt
@@ -282,7 +303,7 @@ class annulment {
     }
 
     /**
-     * Los puntos que el intento sacó según Moodle (null si falta calificar preguntas a mano).
+     * Marks the attempt earned according to Moodle (null if questions still need manual grading).
      *
      * @param \stdClass $attempt
      * @return float|null
@@ -294,7 +315,7 @@ class annulment {
     }
 
     /**
-     * Guarda la acción en el historial y cambia los puntos del intento, en una transacción.
+     * Stores the action in the history and changes the attempt marks, in a transaction.
      *
      * @param quiz_settings $quizobj
      * @param \stdClass $attempt
@@ -305,8 +326,15 @@ class annulment {
      * @param int|null $actorid
      * @return \stdClass
      */
-    private static function record(quiz_settings $quizobj, \stdClass $attempt, string $action, string $reason,
-            ?float $grade, ?float $sumgrades, ?int $actorid): \stdClass {
+    private static function record(
+        quiz_settings $quizobj,
+        \stdClass $attempt,
+        string $action,
+        string $reason,
+        ?float $grade,
+        ?float $sumgrades,
+        ?int $actorid
+    ): \stdClass {
         global $DB, $USER;
         $row = (object) [
             'quizid' => $attempt->quiz,
@@ -331,7 +359,7 @@ class annulment {
     }
 
     /**
-     * El detalle es obligatorio.
+     * The details are required.
      *
      * @param string $reason
      */
@@ -342,7 +370,7 @@ class annulment {
     }
 
     /**
-     * Sólo intentos terminados que no son vistas previas.
+     * Only finished attempts that are not previews.
      *
      * @param \stdClass $attempt
      */
@@ -353,7 +381,7 @@ class annulment {
     }
 
     /**
-     * Nota del cuestionario (0 … grade) → puntos del intento (0 … sumgrades).
+     * Quiz grade (0 ... grade) -> attempt marks (0 ... sumgrades).
      *
      * @param \stdClass $quiz
      * @param float $grade
@@ -367,7 +395,7 @@ class annulment {
     }
 
     /**
-     * Puntos del intento → nota del cuestionario.
+     * Attempt marks -> quiz grade.
      *
      * @param \stdClass $quiz
      * @param float|null $sumgrades
@@ -384,7 +412,7 @@ class annulment {
     }
 
     /**
-     * Guarda los puntos del intento y recalcula la nota final del estudiante y el libro de calificaciones.
+     * Stores the attempt marks and recomputes the student's final grade and the gradebook.
      *
      * @param quiz_settings $quizobj
      * @param \stdClass $attempt

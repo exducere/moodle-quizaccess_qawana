@@ -17,43 +17,41 @@
 namespace quizaccess_qawana\local;
 
 /**
- * Configuración de la supervisión de cada cuestionario (Casen, 2026-12-08).
+ * Proctoring configuration of each quiz.
  *
- * Tres niveles:
- *  1. Institución (ajustes del sitio): perfil por omisión para cuestionarios nuevos y, por
- *     cada control, un valor que se puede «fijar» para que los docentes no lo cambien.
- *  2. Cuestionario (docente): perfil y, si quiere, controles uno por uno.
- *  3. Lo fijado por la institución gana siempre.
+ * Three levels:
+ *  1. Institution (site settings): default profile for new quizzes and, for each
+ *     control, a value that can be "locked" so teachers cannot change it.
+ *  2. Quiz (teacher): profile and, optionally, individual controls.
+ *  3. Whatever the institution locked always wins.
  *
- * La app recibe la configuración ya resuelta ({@see effective()}) en quizaccess_qawana_get_exams
- * y la valida otra vez (apps/desktop/src/exam/politica.js, mismas claves y valores). Un control
- * que no está aquí no se configura: lo fijo (actualización, pantalla completa, una pantalla,
- * identidad y prueba de vida al inicio, cámaras virtuales, procesos prohibidos, hora del LMS,
- * evidencia) no depende del cuestionario.
+ * The app receives the resolved configuration ({@see effective()}) from quizaccess_qawana_get_exams
+ * and validates it again (same keys and values). Anything not listed here is not configurable:
+ * the fixed checks (updates, full screen, single display, identity and liveness at start,
+ * virtual cameras, forbidden processes, server time, evidence) do not depend on the quiz.
  *
  * @package    quizaccess_qawana
  * @copyright  2026 Exducere Online
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class policy {
-
-    /** Versión del formato que entiende la app. */
+    /** Format version understood by the app. */
     const VERSION = 1;
 
-    /** Perfil por omisión (lo que hacía la app antes). */
+    /** Default profile (what the app did before). */
     const DEFAULT_PROFILE = 'standard';
 
-    /** Perfiles, en el orden en que se ofrecen. */
+    /** Profiles, in the order they are offered. */
     const PROFILES = ['strict', 'standard', 'flexible', 'open_book'];
 
-    /** Objetos que se pueden permitir (clases del detector). El celular nunca. */
-    const OBJECTS = ['book', 'laptop', 'tv', 'remote'];
+    /** Objects that can be allowed (detector classes). Never the phone. */
+    const OBJECTS = ['book', 'laptop', 'tv', 'remote', 'bottle', 'cup'];
 
     /**
-     * Controles configurables y sus valores posibles (en el orden del formulario).
-     * Los números van como enteros y los sí/no como bool, igual que en la app.
+     * Configurable controls and their possible values (in form order).
+     * Numbers are integers and yes/no values are bool, as in the app.
      *
-     * @return array clave => valores
+     * @return array key => values
      */
     public static function controls(): array {
         $actions = ['warn', 'log', 'off'];
@@ -75,11 +73,29 @@ class policy {
             'saver_mode' => [true, false],
             'voice_alerts' => [true, false],
             'recording' => ['video', 'photos'],
+            'space_photos' => [true, false],
+            'second_camera' => ['off', 'recommended', 'required'],
         ];
     }
 
     /**
-     * Valores de un perfil (los mismos que PROFILES en politica.js).
+     * Form sections (quiz and site). `allowed_objects` is rendered separately, at the end of
+     * its section.
+     *
+     * @return array<string, string[]> section => controls
+     */
+    public static function groups(): array {
+        return [
+            'people' => ['multiple_faces', 'voice', 'voice_sensitivity', 'gaze', 'gaze_after_s', 'allowed_objects'],
+            'environment' => ['space_photos', 'second_camera', 'scene_change', 'framing', 'low_light'],
+            'identity' => ['liveness_during', 'identity_every_s'],
+            'equipment' => ['network', 'offline_tolerance_s', 'battery_min', 'saver_mode'],
+            'exam' => ['keys', 'voice_alerts', 'recording'],
+        ];
+    }
+
+    /**
+     * Values of a profile (the same profiles as the app).
      *
      * @param string $profile
      * @return array
@@ -104,6 +120,9 @@ class policy {
             'saver_mode' => true,
             'voice_alerts' => true,
             'recording' => 'video',
+            'space_photos' => true,
+            // Second camera (phone at the side): off in every profile; it is enabled by hand.
+            'second_camera' => 'off',
         ];
         switch ($profile) {
             case 'strict':
@@ -124,8 +143,8 @@ class policy {
     }
 
     /**
-     * Convierte el valor de un formulario o de la configuración ("10", "1", "warn") al tipo del
-     * control. Devuelve null si no es un valor válido.
+     * Converts a value from a form or from the configuration ("10", "1", "warn") to the type of
+     * the control. Returns null if the value is not valid.
      *
      * @param string $key
      * @param mixed $value
@@ -158,9 +177,9 @@ class policy {
     }
 
     /**
-     * Lo que guarda un cuestionario: perfil + sólo los controles que el docente cambió.
+     * What a quiz stores: profile plus only the controls the teacher changed.
      *
-     * @param string|null $json texto de quizaccess_qawana.policy
+     * @param string|null $json text from quizaccess_qawana.policy
      * @return array ['profile' => string, 'overrides' => array]
      */
     public static function decode(?string $json): array {
@@ -178,7 +197,7 @@ class policy {
     }
 
     /**
-     * Texto para guardar en quizaccess_qawana.policy.
+     * Text to store in quizaccess_qawana.policy.
      *
      * @param string $profile
      * @param array $overrides
@@ -199,7 +218,7 @@ class policy {
     }
 
     /**
-     * Perfil por omisión de la institución para cuestionarios nuevos.
+     * Institution's default profile for new quizzes.
      *
      * @return string
      */
@@ -209,9 +228,9 @@ class policy {
     }
 
     /**
-     * Controles fijados por la institución y su valor.
+     * Controls locked by the institution and their value.
      *
-     * @return array clave => valor
+     * @return array key => value
      */
     public static function site_locked(): array {
         $locked = [];
@@ -228,12 +247,12 @@ class policy {
     }
 
     /**
-     * Configuración que se aplica: perfil, luego lo que cambió el docente y al final lo fijado
-     * por la institución.
+     * Configuration in force: profile, then the teacher's changes and finally what the
+     * institution locked.
      *
-     * @param string|null $json texto guardado del cuestionario (null: perfil por omisión)
-     * @param array|null $locked para tests; por omisión {@see site_locked()}
-     * @return array con version, profile, customized y cada control
+     * @param string|null $json stored text of the quiz (null: default profile)
+     * @param array|null $locked for tests; defaults to {@see site_locked()}
+     * @return array with version, profile, customized and each control
      */
     public static function effective(?string $json, ?array $locked = null): array {
         $saved = self::decode($json);
@@ -249,7 +268,7 @@ class policy {
     }
 
     /**
-     * Nombre visible de un valor ("Se advierte", "10 s", "Sí").
+     * Display name of a value ("Warn", "10 s", "Yes").
      *
      * @param string $key
      * @param mixed $value
@@ -269,7 +288,7 @@ class policy {
     }
 
     /**
-     * Opciones de un control para un select: valor guardado => nombre visible.
+     * Options of a control for a select: stored value => display name.
      *
      * @param string $key
      * @return array
@@ -283,10 +302,10 @@ class policy {
     }
 
     /**
-     * Filas para mostrar una configuración resuelta (reporte del docente).
+     * Rows to display a resolved configuration (teacher report).
      *
      * @param array $effective
-     * @return array [[nombre, valor]]
+     * @return array [[name, value]]
      */
     public static function summary(array $effective): array {
         $rows = [[get_string('policy_profile', 'quizaccess_qawana'),

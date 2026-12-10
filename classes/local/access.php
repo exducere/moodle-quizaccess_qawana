@@ -24,34 +24,33 @@ defined('MOODLE_INTERNAL') || die();
 require_once($CFG->dirroot . '/mod/quiz/locallib.php');
 
 /**
- * ¿Puede este usuario rendir este cuestionario ahora? Con el mismo criterio que la
- * página del cuestionario de Moodle (mod/quiz/view.php) y que la API que usa la app:
+ * Can this user attempt this quiz now? Using the same rules as Moodle's quiz page
+ * (mod/quiz/view.php) and the API used by the app:
  *
- * - configuración efectiva: excepciones (overrides) de usuario y de grupo sobre apertura,
- *   cierre, límite de tiempo, intentos y contraseña;
- * - todas las reglas de acceso del cuestionario (quizaccess_*): fechas, número de
- *   intentos, espera entre intentos, red/subred, contraseña, Safe Exam Browser…;
- * - las condiciones de disponibilidad (restringir acceso) de la actividad y su sección.
+ * - effective settings: user and group overrides of open and close dates, time limit,
+ *   attempts and password;
+ * - every access rule of the quiz (quizaccess_*): dates, number of attempts, delay between
+ *   attempts, network, password, Safe Exam Browser...;
+ * - the availability conditions (restrict access) of the activity and its section.
  *
- * El plugin y la app nunca calculan estas cosas por su cuenta: usan esto.
+ * The plugin and the app never compute these on their own: they use this.
  *
  * @package    quizaccess_qawana
  * @copyright  2026 Exducere Online
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class access {
-
     /**
-     * Estado del cuestionario para el usuario.
+     * Quiz status for the user.
      *
-     * Las comprobaciones de capacidad sobre el usuario actual de las reglas de Moodle (por
-     * ejemplo, saltarse Safe Exam Browser) usan $USER: llamar con el propio estudiante.
+     * Capability checks on the current user in Moodle's rules (for example, bypassing Safe Exam
+     * Browser) use $USER: call it as the student.
      *
-     * @param \cm_info|\stdClass $cm módulo del cuestionario
+     * @param \cm_info|\stdClass $cm quiz course module
      * @param int $userid
      * @param int|null $now
      * @return array timeopen, timeclose, timelimit, attemptsallowed, attemptsused, inprogress,
-     *     preview, canstart, blockedreasons (texto plano), requirespassword, overridden
+     *     preview, canstart, blockedreasons (plain text), requirespassword, overridden
      */
     public static function status($cm, int $userid, ?int $now = null): array {
         global $DB;
@@ -64,7 +63,7 @@ class access {
         $ignoretime = has_capability('mod/quiz:ignoretimelimits', $context, $userid, false);
         $manager = new access_check($quizobj, $now, $ignoretime);
 
-        // Intentos como en view.php: terminados (y abandonados) más el que esté sin terminar.
+        // Attempts as in view.php: finished (and abandoned) plus the unfinished one.
         $attempts = quiz_get_user_attempts($quiz->id, $userid, 'finished', true);
         $last = $attempts ? end($attempts) : false;
         $inprogress = false;
@@ -79,10 +78,13 @@ class access {
         if (!$preview) {
             $attempts = array_filter($attempts, fn($a) => empty($a->preview));
         }
-        $used = count(array_filter($attempts, fn($a) => !in_array($a->state,
-            [quiz_attempt::IN_PROGRESS, quiz_attempt::OVERDUE], true)));
+        $used = count(array_filter($attempts, fn($a) => !in_array(
+            $a->state,
+            [quiz_attempt::IN_PROGRESS, quiz_attempt::OVERDUE],
+            true
+        )));
 
-        // Condiciones de disponibilidad de la actividad y de su sección.
+        // Availability conditions of the activity and its section.
         $cminfo = get_fast_modinfo($cm->course, $userid)->get_cm($cm->id);
 
         $reasons = [];
@@ -110,8 +112,10 @@ class access {
             }
         }
         $reasons = array_values(array_unique(array_filter(array_map(
-            fn($r) => trim(html_to_text((string) $r, 0, false)), $reasons))));
-        // La vista previa del docente salta las reglas, igual que en Moodle; no la falta de preguntas.
+            fn($r) => trim(html_to_text((string) $r, 0, false)),
+            $reasons
+        ))));
+        // Teacher preview bypasses the rules, as in Moodle; but not missing questions.
         $canstart = $preview ? ($cminfo->uservisible && $quizobj->has_questions()) : !$reasons;
 
         $raw = $DB->get_record('quiz', ['id' => $quiz->id], 'timeopen, timeclose, timelimit, attempts, password', MUST_EXIST);

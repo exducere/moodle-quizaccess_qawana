@@ -17,21 +17,20 @@
 namespace quizaccess_qawana\local;
 
 /**
- * Equipo con que se rindió el intento (campo `hardware` del reporte de la sesión en el SaaS).
+ * Computer used for the attempt (`hardware` field of the session report from the service).
  *
- * Sólo datos técnicos: procesador, memoria, pantallas, tipo de equipo, internet y batería al
- * empezar. El SaaS no guarda número de serie, MAC ni nombre del equipo.
+ * Technical data only: processor, memory, displays, computer type, internet and battery at
+ * start. The service does not store serial numbers, MAC addresses or the computer name.
  *
  * @package    quizaccess_qawana
  * @copyright  2026 Exducere Online
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class hardware {
-
     /**
-     * Filas etiqueta/valor para la plantilla.
+     * Label/value rows for the template.
      *
-     * @param \stdClass|null $h Campo `hardware` del reporte (o null).
+     * @param \stdClass|null $h `hardware` field of the report (or null).
      * @return array<int,array{label:string,value:string}>
      */
     public static function rows(?\stdClass $h): array {
@@ -76,6 +75,12 @@ class hardware {
             $add('displays', $str('displayscount', count($displays)));
         }
 
+        // Connected keyboards and mice: no serial number or device name.
+        if (isset($h->input_devices) && is_array($h->input_devices)) {
+            $devices = array_map(fn($x) => self::input_device($x), $h->input_devices);
+            $add('inputdevices', $devices ? implode('; ', $devices) : '-');
+        }
+
         $net = $h->network ?? null;
         if ($net && isset($net->download_mbps)) {
             $add('network', $join([
@@ -92,5 +97,35 @@ class hardware {
             ]));
         }
         return $rows;
+    }
+
+    /**
+     * "External Bluetooth mouse (Logitech)": type, built-in or external, transport and vendor.
+     *
+     * @param \stdClass $x A device from `input_devices` or from the incident details.
+     * @return string
+     */
+    public static function input_device(\stdClass $x): string {
+        $str = fn(string $k) => get_string('hw_input_' . $k, 'quizaccess_qawana');
+        $kind = in_array($x->kind ?? '', ['keyboard', 'mouse', 'combo'], true) ? $x->kind : 'device';
+        $transport = $x->transport ?? '';
+        $parts = [$str($kind)];
+        if (!empty($x->builtin)) {
+            $parts[] = $str('builtin');
+        } else {
+            $parts[] = $str('external');
+            if ($transport === 'usb') {
+                $parts[] = 'USB';
+            } else if ($transport === 'bluetooth') {
+                $parts[] = 'Bluetooth';
+            } else if ($transport === 'virtual') {
+                $parts[] = $str('virtual');
+            }
+        }
+        $text = implode(' ', $parts);
+        if (!empty($x->vendor)) {
+            $text .= ' (' . s($x->vendor) . ')';
+        }
+        return $text;
     }
 }

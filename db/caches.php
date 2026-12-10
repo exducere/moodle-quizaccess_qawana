@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
- * Cachés de quizaccess_qawana.
+ * Cache definitions for quizaccess_qawana.
  *
  * @package    quizaccess_qawana
  * @copyright  2026 Exducere Online
@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $definitions = [
-    // Reporte de una sesión de Qawana (eventos y evidencia), para no pedirlo al SaaS por cada imagen.
+    // Report of a Qawana session (events and evidence), so it is not requested for every image.
     'sessionreport' => [
         'mode' => cache_store::MODE_APPLICATION,
         'simplekeys' => true,

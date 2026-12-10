@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
- * Ajustes de administración: conexión con el SaaS de Qawana y página del estudiante.
+ * Admin settings: connection to the Qawana service and the student page.
  *
  * @package    quizaccess_qawana
  * @copyright  2026 Exducere Online
@@ -25,14 +25,26 @@
 defined('MOODLE_INTERNAL') || die();
 
 if ($hassiteconfig) {
-    $settings->add(new admin_setting_heading('quizaccess_qawana/connection',
-        get_string('connection', 'quizaccess_qawana'), get_string('connection_desc', 'quizaccess_qawana')));
+    $settings->add(new admin_setting_heading(
+        'quizaccess_qawana/connection',
+        get_string('connection', 'quizaccess_qawana'),
+        get_string('connection_desc', 'quizaccess_qawana')
+    ));
 
-    $settings->add(new admin_setting_configtext('quizaccess_qawana/apiurl',
-        get_string('apiurl', 'quizaccess_qawana'), get_string('apiurl_desc', 'quizaccess_qawana'), '', PARAM_URL));
+    $settings->add(new admin_setting_configtext(
+        'quizaccess_qawana/apiurl',
+        get_string('apiurl', 'quizaccess_qawana'),
+        get_string('apiurl_desc', 'quizaccess_qawana'),
+        '',
+        PARAM_URL
+    ));
 
-    $code = new admin_setting_configpasswordunmask('quizaccess_qawana/registrationcode',
-        get_string('registrationcode', 'quizaccess_qawana'), get_string('registrationcode_desc', 'quizaccess_qawana'), '');
+    $code = new admin_setting_configpasswordunmask(
+        'quizaccess_qawana/registrationcode',
+        get_string('registrationcode', 'quizaccess_qawana'),
+        get_string('registrationcode_desc', 'quizaccess_qawana'),
+        ''
+    );
     $code->set_updatedcallback('quizaccess_qawana_register_site');
     $settings->add($code);
 
@@ -40,45 +52,83 @@ if ($hassiteconfig) {
     $status = $siteid
         ? get_string('registeredas', 'quizaccess_qawana', s($siteid))
         : get_string('notregistered', 'quizaccess_qawana');
-    $settings->add(new admin_setting_description('quizaccess_qawana/status',
-        get_string('registrationstatus', 'quizaccess_qawana'), $status));
+    $settings->add(new admin_setting_description(
+        'quizaccess_qawana/status',
+        get_string('registrationstatus', 'quizaccess_qawana'),
+        $status
+    ));
 
-    $settings->add(new admin_setting_heading('quizaccess_qawana/appearance',
-        get_string('appearance', 'quizaccess_qawana'), get_string('appearance_desc', 'quizaccess_qawana')));
-    $settings->add(new admin_setting_configtext('quizaccess_qawana/downloadurl',
-        get_string('downloadurl', 'quizaccess_qawana'), get_string('downloadurl_desc', 'quizaccess_qawana'),
-        'https://download.qawana.app/', PARAM_URL));
+    $settings->add(new admin_setting_configcheckbox(
+        'quizaccess_qawana/sendidentity',
+        get_string('sendidentity', 'quizaccess_qawana'),
+        get_string('sendidentity_desc', 'quizaccess_qawana'),
+        1
+    ));
 
-    // Configuración de la supervisión (Casen, 2026-12-08): perfil por omisión de los cuestionarios
-    // nuevos y, por cada control, un valor que la institución puede fijar para todos.
+    $settings->add(new admin_setting_heading(
+        'quizaccess_qawana/appearance',
+        get_string('appearance', 'quizaccess_qawana'),
+        get_string('appearance_desc', 'quizaccess_qawana')
+    ));
+    $settings->add(new admin_setting_configtext(
+        'quizaccess_qawana/downloadurl',
+        get_string('downloadurl', 'quizaccess_qawana'),
+        get_string('downloadurl_desc', 'quizaccess_qawana'),
+        'https://download.qawana.app/',
+        PARAM_URL
+    ));
+
+    // Proctoring configuration: default profile for new quizzes and, for each
+    // control, a value the institution can lock for every quiz.
     $policy = \quizaccess_qawana\local\policy::class;
-    $settings->add(new admin_setting_heading('quizaccess_qawana/policyheading',
-        get_string('policy_site_heading', 'quizaccess_qawana'), get_string('policy_site_heading_desc', 'quizaccess_qawana')));
+    $settings->add(new admin_setting_heading(
+        'quizaccess_qawana/policyheading',
+        get_string('policy_site_heading', 'quizaccess_qawana'),
+        get_string('policy_site_heading_desc', 'quizaccess_qawana')
+    ));
     $profiles = [];
     foreach ($policy::PROFILES as $p) {
         $profiles[$p] = get_string('policy_profile_' . $p, 'quizaccess_qawana');
     }
-    $settings->add(new admin_setting_configselect('quizaccess_qawana/policy_profile',
-        get_string('policy_site_profile', 'quizaccess_qawana'), get_string('policy_site_profile_desc', 'quizaccess_qawana'),
-        $policy::DEFAULT_PROFILE, $profiles));
+    $settings->add(new admin_setting_configselect(
+        'quizaccess_qawana/policy_profile',
+        get_string('policy_site_profile', 'quizaccess_qawana'),
+        get_string('policy_site_profile_desc', 'quizaccess_qawana'),
+        $policy::DEFAULT_PROFILE,
+        $profiles
+    ));
     $standard = $policy::profile_values($policy::DEFAULT_PROFILE);
     foreach (array_keys($policy::controls()) as $key) {
         $default = $standard[$key];
-        $settings->add(new admin_setting_configselect('quizaccess_qawana/policy_' . $key,
-            get_string('policy_' . $key, 'quizaccess_qawana'), get_string('policy_' . $key . '_help', 'quizaccess_qawana'),
-            is_bool($default) ? (int) $default : $default, $policy::choices($key)));
-        $settings->add(new admin_setting_configcheckbox('quizaccess_qawana/policy_' . $key . '_locked',
+        $settings->add(new admin_setting_configselect(
+            'quizaccess_qawana/policy_' . $key,
+            get_string('policy_' . $key, 'quizaccess_qawana'),
+            get_string('policy_' . $key . '_help', 'quizaccess_qawana'),
+            is_bool($default) ? (int) $default : $default,
+            $policy::choices($key)
+        ));
+        $settings->add(new admin_setting_configcheckbox(
+            'quizaccess_qawana/policy_' . $key . '_locked',
             get_string('policy_lock', 'quizaccess_qawana', get_string('policy_' . $key, 'quizaccess_qawana')),
-            get_string('policy_lock_desc', 'quizaccess_qawana'), 0));
+            get_string('policy_lock_desc', 'quizaccess_qawana'),
+            0
+        ));
     }
     $objects = [];
     foreach ($policy::OBJECTS as $o) {
         $objects[$o] = get_string('policy_object_' . $o, 'quizaccess_qawana');
     }
-    $settings->add(new admin_setting_configmulticheckbox('quizaccess_qawana/policy_allowed_objects',
-        get_string('policy_allowed_objects', 'quizaccess_qawana'), get_string('policy_allowed_objects_help', 'quizaccess_qawana'),
-        [], $objects));
-    $settings->add(new admin_setting_configcheckbox('quizaccess_qawana/policy_allowed_objects_locked',
+    $settings->add(new admin_setting_configmulticheckbox(
+        'quizaccess_qawana/policy_allowed_objects',
+        get_string('policy_allowed_objects', 'quizaccess_qawana'),
+        get_string('policy_allowed_objects_help', 'quizaccess_qawana'),
+        [],
+        $objects
+    ));
+    $settings->add(new admin_setting_configcheckbox(
+        'quizaccess_qawana/policy_allowed_objects_locked',
         get_string('policy_lock', 'quizaccess_qawana', get_string('policy_allowed_objects', 'quizaccess_qawana')),
-        get_string('policy_lock_desc', 'quizaccess_qawana'), 0));
+        get_string('policy_lock_desc', 'quizaccess_qawana'),
+        0
+    ));
 }

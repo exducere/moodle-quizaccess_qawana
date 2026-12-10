@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
- * Tareas programadas de quizaccess_qawana.
+ * Scheduled tasks of quizaccess_qawana.
  *
  * @package    quizaccess_qawana
  * @copyright  2026 Exducere Online
@@ -42,9 +42,18 @@ $tasks = [
         'dayofweek' => '*',
     ],
     [
-        // Revisión de intentos terminados: publica o retiene la nota y copia las fotos a Moodle.
+        // Review of finished attempts: releases or holds the grade and copies the photos into Moodle.
         'classname' => '\\quizaccess_qawana\\task\\process_attempts',
         'minute' => '*/2',
+        'hour' => '*',
+        'day' => '*',
+        'month' => '*',
+        'dayofweek' => '*',
+    ],
+    [
+        // User and quiz names for the Qawana dashboard (exams from before 0.8.0).
+        'classname' => '\\quizaccess_qawana\\task\\sync_directory',
+        'minute' => 'R',
         'hour' => '*',
         'day' => '*',
         'month' => '*',

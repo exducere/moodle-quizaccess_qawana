@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
- * Regla de acceso: el cuestionario sólo se puede rendir dentro de la app Qawana.
+ * Access rule: the quiz can only be attempted inside the Qawana app.
  *
  * @package    quizaccess_qawana
  * @copyright  2026 Exducere Online
@@ -28,12 +28,11 @@ use quizaccess_qawana\local\launcher;
 use quizaccess_qawana\local\license;
 
 /**
- * Exige la app de escritorio Qawana y una licencia vigente de la institución.
+ * Requires the Qawana desktop app and a valid licence for the institution.
  */
 class quizaccess_qawana extends access_rule_base {
-
     /**
-     * Crea la regla sólo si el cuestionario la tiene activada.
+     * Creates the rule only if the quiz has it enabled.
      *
      * @param quiz_settings $quizobj
      * @param int $timenow
@@ -48,23 +47,27 @@ class quizaccess_qawana extends access_rule_base {
     }
 
     /**
-     * Sección propia «Qawana Proctoring» en los ajustes del cuestionario (como la de Safe Exam
-     * Browser), con todas las opciones de Qawana del cuestionario.
+     * Own "Qawana proctoring" section in the quiz settings (like Safe Exam Browser's), with
+     * all the Qawana options of the quiz.
      *
      * @param mod_quiz_mod_form $quizform
      * @param MoodleQuickForm $mform
      */
     public static function add_settings_form_fields(mod_quiz_mod_form $quizform, MoodleQuickForm $mform) {
         global $DB;
-        // Los elementos se insertan antes de «Restricciones extra sobre los intentos», donde Moodle
-        // pone las reglas de acceso, para que queden en su propia sección plegable.
+        // The elements are inserted before "Extra restrictions on attempts", where Moodle
+        // places the access rules, so they get their own collapsible section.
         $before = $mform->elementExists('security') ? 'security' : null;
         $add = function (HTML_QuickForm_element $el) use ($mform, $before) {
             return $before ? $mform->insertElementBefore($el, $before) : $mform->addElement($el);
         };
         $add($mform->createElement('header', 'qawanaheader', get_string('qawanaheader', 'quizaccess_qawana')));
-        $add($mform->createElement('static', 'qawanaintro', '',
-            html_writer::div(get_string('qawanaheader_intro', 'quizaccess_qawana'), 'text-muted')));
+        $add($mform->createElement(
+            'static',
+            'qawanaintro',
+            '',
+            html_writer::div(get_string('qawanaheader_intro', 'quizaccess_qawana'), 'text-muted')
+        ));
 
         $add($mform->createElement('selectyesno', 'qawanarequired', get_string('qawanarequired', 'quizaccess_qawana')));
         $mform->addHelpButton('qawanarequired', 'qawanarequired', 'quizaccess_qawana');
@@ -81,22 +84,26 @@ class quizaccess_qawana extends access_rule_base {
 
         self::add_policy_fields($quizform, $mform, $add);
 
-        // Accesos directos: reporte del cuestionario (si ya existe) y ajustes generales del sitio.
+        // Shortcuts: the quiz report (if the quiz exists) and the site settings.
         $links = [];
         $cm = $quizform->get_coursemodule();
         if ($cm && has_capability('quizaccess/qawana:viewreports', context_module::instance($cm->id))) {
-            $links[] = html_writer::link(new moodle_url('/mod/quiz/accessrule/qawana/report.php', ['cmid' => $cm->id]),
-                get_string('reportbutton', 'quizaccess_qawana'));
+            $links[] = html_writer::link(
+                new moodle_url('/mod/quiz/accessrule/qawana/report.php', ['cmid' => $cm->id]),
+                get_string('reportbutton', 'quizaccess_qawana')
+            );
         }
         if (has_capability('moodle/site:config', context_system::instance())) {
-            $links[] = html_writer::link(new moodle_url('/admin/settings.php', ['section' => 'modsettingsquizcatqawana']),
-                get_string('qawanasitesettings', 'quizaccess_qawana'));
+            $links[] = html_writer::link(
+                new moodle_url('/admin/settings.php', ['section' => 'modsettingsquizcatqawana']),
+                get_string('qawanasitesettings', 'quizaccess_qawana')
+            );
         }
         if ($links) {
             $add($mform->createElement('static', 'qawanalinks', '', implode(' · ', $links)));
         }
 
-        // Abierta si el cuestionario ya usa Qawana.
+        // Expanded if the quiz already uses Qawana.
         $instance = $quizform->get_instance();
         if ($instance && $DB->get_field('quizaccess_qawana', 'required', ['quizid' => $instance])) {
             $mform->setExpanded('qawanaheader', true);
@@ -104,12 +111,12 @@ class quizaccess_qawana extends access_rule_base {
     }
 
     /**
-     * Configuración de la supervisión (Casen, 2026-12-08): perfil y controles uno por uno.
-     * Lo que la institución fijó se muestra como texto y no se puede cambiar.
+     * Proctoring configuration: profile and individual controls.
+     * Whatever the institution locked is shown as text and cannot be changed.
      *
      * @param mod_quiz_mod_form $quizform
      * @param MoodleQuickForm $mform
-     * @param callable $add inserta un elemento en la sección de Qawana
+     * @param callable $add inserts an element in the Qawana section
      */
     protected static function add_policy_fields(mod_quiz_mod_form $quizform, MoodleQuickForm $mform, callable $add): void {
         global $DB;
@@ -122,8 +129,12 @@ class quizaccess_qawana extends access_rule_base {
             $mform->hideIf($name, 'qawanarequired', 'eq', 0);
         };
 
-        $add($mform->createElement('static', 'qawanapolicyintro', get_string('policy_heading', 'quizaccess_qawana'),
-            html_writer::div(get_string('policy_intro', 'quizaccess_qawana'), 'text-muted')));
+        $add($mform->createElement(
+            'static',
+            'qawanapolicyintro',
+            get_string('policy_heading', 'quizaccess_qawana'),
+            html_writer::div(get_string('policy_intro', 'quizaccess_qawana'), 'text-muted')
+        ));
         $hide('qawanapolicyintro');
 
         $profiles = [];
@@ -135,55 +146,86 @@ class quizaccess_qawana extends access_rule_base {
         $mform->setDefault('qawanaprofile', $saved['profile']);
         $hide('qawanaprofile');
 
-        foreach (array_keys($policy::controls()) as $key) {
-            $name = 'qawanap_' . $key;
-            $label = get_string('policy_' . $key, 'quizaccess_qawana');
-            if (array_key_exists($key, $locked)) {
-                $add($mform->createElement('static', $name, $label,
-                    s($policy::value_label($key, $locked[$key])) . ' · ' .
-                    html_writer::span(get_string('policy_locked', 'quizaccess_qawana'), 'text-muted')));
+        // Allowed objects: from the profile or chosen one by one (never the phone).
+        $objects = function () use ($add, $mform, $policy, $locked, $saved, $hide) {
+            $label = get_string('policy_allowed_objects', 'quizaccess_qawana');
+            if (array_key_exists('allowed_objects', $locked)) {
+                $add($mform->createElement(
+                    'static',
+                    'qawanap_objects_mode',
+                    $label,
+                    s($policy::value_label('allowed_objects', $locked['allowed_objects'])) . ' · ' .
+                    html_writer::span(get_string('policy_locked', 'quizaccess_qawana'), 'text-muted')
+                ));
+                $hide('qawanap_objects_mode');
             } else {
-                $add($mform->createElement('select', $name, $label,
-                    ['' => get_string('policy_fromprofile', 'quizaccess_qawana')] + $policy::choices($key)));
-                if (array_key_exists($key, $saved['overrides'])) {
-                    $v = $saved['overrides'][$key];
-                    $mform->setDefault($name, is_bool($v) ? (int) $v : $v);
+                $add($mform->createElement('select', 'qawanap_objects_mode', $label, [
+                    '' => get_string('policy_fromprofile', 'quizaccess_qawana'),
+                    'custom' => get_string('policy_objects_custom', 'quizaccess_qawana'),
+                ]));
+                $mform->addHelpButton('qawanap_objects_mode', 'policy_allowed_objects', 'quizaccess_qawana');
+                $custom = array_key_exists('allowed_objects', $saved['overrides']);
+                $mform->setDefault('qawanap_objects_mode', $custom ? 'custom' : '');
+                $hide('qawanap_objects_mode');
+                foreach ($policy::OBJECTS as $o) {
+                    $name = 'qawanap_obj_' . $o;
+                    $add($mform->createElement('advcheckbox', $name, '', get_string('policy_object_' . $o, 'quizaccess_qawana')));
+                    $mform->setDefault($name, $custom && in_array($o, $saved['overrides']['allowed_objects'], true) ? 1 : 0);
+                    $mform->hideIf($name, 'qawanap_objects_mode', 'neq', 'custom');
+                    $hide($name);
                 }
             }
-            $hide($name);
-        }
+        };
 
-        // Objetos permitidos: según el perfil o elegidos uno por uno (el celular nunca).
-        $label = get_string('policy_allowed_objects', 'quizaccess_qawana');
-        if (array_key_exists('allowed_objects', $locked)) {
-            $add($mform->createElement('static', 'qawanap_objects_mode', $label,
-                s($policy::value_label('allowed_objects', $locked['allowed_objects'])) . ' · ' .
-                html_writer::span(get_string('policy_locked', 'quizaccess_qawana'), 'text-muted')));
-            $hide('qawanap_objects_mode');
-        } else {
-            $add($mform->createElement('select', 'qawanap_objects_mode', $label, [
-                '' => get_string('policy_fromprofile', 'quizaccess_qawana'),
-                'custom' => get_string('policy_objects_custom', 'quizaccess_qawana'),
-            ]));
-            $mform->addHelpButton('qawanap_objects_mode', 'policy_allowed_objects', 'quizaccess_qawana');
-            $custom = array_key_exists('allowed_objects', $saved['overrides']);
-            $mform->setDefault('qawanap_objects_mode', $custom ? 'custom' : '');
-            $hide('qawanap_objects_mode');
-            foreach ($policy::OBJECTS as $o) {
-                $name = 'qawanap_obj_' . $o;
-                $add($mform->createElement('advcheckbox', $name, '', get_string('policy_object_' . $o, 'quizaccess_qawana')));
-                $mform->setDefault($name, $custom && in_array($o, $saved['overrides']['allowed_objects'], true) ? 1 : 0);
-                $mform->hideIf($name, 'qawanap_objects_mode', 'neq', 'custom');
+        // By section (People and voice, Environment, Identity, Computer and internet, During the exam).
+        foreach ($policy::groups() as $group => $keys) {
+            $add($mform->createElement(
+                'static',
+                'qawanapgroup_' . $group,
+                '',
+                html_writer::tag('h5', get_string('policy_group_' . $group, 'quizaccess_qawana'), ['class' => 'mt-3 mb-0'])
+            ));
+            $hide('qawanapgroup_' . $group);
+            foreach ($keys as $key) {
+                if ($key === 'allowed_objects') {
+                    $objects();
+                    continue;
+                }
+                $name = 'qawanap_' . $key;
+                $label = get_string('policy_' . $key, 'quizaccess_qawana');
+                if (array_key_exists($key, $locked)) {
+                    $add($mform->createElement(
+                        'static',
+                        $name,
+                        $label,
+                        s($policy::value_label($key, $locked[$key])) . ' · ' .
+                        html_writer::span(get_string('policy_locked', 'quizaccess_qawana'), 'text-muted')
+                    ));
+                } else {
+                    $add($mform->createElement(
+                        'select',
+                        $name,
+                        $label,
+                        ['' => get_string('policy_fromprofile', 'quizaccess_qawana')] + $policy::choices($key)
+                    ));
+                    if (array_key_exists($key, $saved['overrides'])) {
+                        $v = $saved['overrides'][$key];
+                        $mform->setDefault($name, is_bool($v) ? (int) $v : $v);
+                    }
+                    if (in_array($key, ['space_photos', 'second_camera'], true)) {
+                        $mform->addHelpButton($name, 'policy_' . $key, 'quizaccess_qawana');
+                    }
+                }
                 $hide($name);
             }
         }
     }
 
     /**
-     * Configuración de la supervisión enviada en el formulario: perfil y controles cambiados.
+     * Proctoring configuration submitted in the form: profile and changed controls.
      *
-     * @param stdClass $quiz datos del formulario
-     * @return string JSON para quizaccess_qawana.policy
+     * @param stdClass $quiz form data
+     * @return string JSON for quizaccess_qawana.policy
      */
     protected static function policy_from_form($quiz): string {
         $policy = \quizaccess_qawana\local\policy::class;
@@ -196,14 +238,16 @@ class quizaccess_qawana extends access_rule_base {
             }
         }
         if (($quiz->qawanap_objects_mode ?? '') === 'custom') {
-            $overrides['allowed_objects'] = array_values(array_filter($policy::OBJECTS,
-                fn($o) => !empty($quiz->{'qawanap_obj_' . $o})));
+            $overrides['allowed_objects'] = array_values(array_filter(
+                $policy::OBJECTS,
+                fn($o) => !empty($quiz->{'qawanap_obj_' . $o})
+            ));
         }
         return $policy::encode($profile, $overrides);
     }
 
     /**
-     * Guarda el ajuste del cuestionario.
+     * Saves the quiz setting.
      *
      * @param stdClass $quiz
      */
@@ -211,11 +255,13 @@ class quizaccess_qawana extends access_rule_base {
         global $DB;
         $required = empty($quiz->qawanarequired) ? 0 : 1;
         $policy = \quizaccess_qawana\local\review::POLICY_HOLD;
-        if (isset($quiz->qawanaincidentpolicy)
-                && in_array((int) $quiz->qawanaincidentpolicy, \quizaccess_qawana\local\review::POLICIES, true)) {
+        if (
+            isset($quiz->qawanaincidentpolicy)
+                && in_array((int) $quiz->qawanaincidentpolicy, \quizaccess_qawana\local\review::POLICIES, true)
+        ) {
             $policy = (int) $quiz->qawanaincidentpolicy;
         }
-        // Sin los campos de supervisión en el formulario (p. ej. una copia de seguridad) se conserva lo guardado.
+        // Without the proctoring fields in the form (e.g. a backup restore) the stored value is kept.
         $supervision = isset($quiz->qawanaprofile) ? self::policy_from_form($quiz) : null;
         $existing = $DB->get_record('quizaccess_qawana', ['quizid' => $quiz->id]);
         if ($existing) {
@@ -232,7 +278,7 @@ class quizaccess_qawana extends access_rule_base {
     }
 
     /**
-     * Borra el ajuste cuando se borra el cuestionario.
+     * Deletes the setting when the quiz is deleted.
      *
      * @param stdClass $quiz
      */
@@ -242,7 +288,7 @@ class quizaccess_qawana extends access_rule_base {
     }
 
     /**
-     * SQL para cargar el ajuste junto con el cuestionario.
+     * SQL to load the setting together with the quiz.
      *
      * @param int $quizid
      * @return array
@@ -256,7 +302,7 @@ class quizaccess_qawana extends access_rule_base {
     }
 
     /**
-     * Bloquea el intento si la licencia no está vigente o si no se está en la app.
+     * Blocks the attempt if the licence is not valid or the request is not from the app.
      *
      * @return string|false
      */
@@ -265,14 +311,15 @@ class quizaccess_qawana extends access_rule_base {
             return get_string('licenseinactive', 'quizaccess_qawana');
         }
         global $USER;
-        // Sólo la app Qawana, con el token de servicio web de su lanzamiento.
+        // Only the Qawana app, with the web service token of its launch.
         if (!launcher::ws_request_allowed((int) $USER->id, (int) $this->quizobj->get_cmid())) {
             if (launcher::is_preview($this->quizobj->get_context(), (int) $USER->id)) {
-                // El botón de vista previa ya está en la descripción del cuestionario.
-                return get_string('requiresapp', 'quizaccess_qawana');
+                // The Qawana panel in the description already says the quiz is taken in the app and has
+                // the preview button: here only a line that does not repeat it.
+                return get_string('requiresapp_preview', 'quizaccess_qawana');
             }
-            // Si Moodle tampoco deja rendirlo ahora (cerrado, sin intentos, otra regla), sus
-            // propios mensajes lo explican: no se ofrece el botón de Qawana.
+            // If Moodle does not allow the attempt now either (closed, no attempts left, another rule),
+            // its own messages explain why: the Qawana button is not offered.
             $cm = $this->quizobj->get_cm();
             if (!\quizaccess_qawana\local\access::status($cm, (int) $USER->id, $this->timenow)['canstart']) {
                 return get_string('requiresapp', 'quizaccess_qawana');
@@ -283,56 +330,96 @@ class quizaccess_qawana extends access_rule_base {
     }
 
     /**
-     * Botón "Abrir en Qawana": formulario POST con sesskey hacia launch.php.
+     * "Open in Qawana" button: POST form with sesskey to launch.php.
      *
      * @param int $cmid
-     * @param string|null $label texto del botón (por omisión «Abrir en Qawana»)
-     * @param string $class clases del botón
+     * @param string|null $label button text (default "Open in Qawana")
+     * @param string $class button classes
      * @return string HTML
      */
-    public static function launch_button(int $cmid, ?string $label = null,
-            string $class = 'btn btn-primary'): string {
+    public static function launch_button(
+        int $cmid,
+        ?string $label = null,
+        string $class = 'btn btn-primary'
+    ): string {
         $url = new moodle_url('/mod/quiz/accessrule/qawana/launch.php');
         return html_writer::start_tag('form', ['method' => 'post', 'action' => $url->out(false), 'class' => 'd-inline']) .
             html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'cmid', 'value' => $cmid]) .
             html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'sesskey', 'value' => sesskey()]) .
-            html_writer::tag('button', $label ?? get_string('openinapp', 'quizaccess_qawana'),
-                ['type' => 'submit', 'class' => $class]) .
+            html_writer::tag(
+                'button',
+                $label ?? get_string('openinapp', 'quizaccess_qawana'),
+                ['type' => 'submit', 'class' => $class]
+            ) .
             html_writer::end_tag('form');
     }
 
     /**
-     * Texto que se muestra en la página del cuestionario.
+     * Text shown on the quiz page.
      *
      * @return string
      */
     public function description() {
-        $messages = [];
+        global $OUTPUT, $USER;
         $context = $this->quizobj->get_context();
-        if (has_capability('quizaccess/qawana:viewreports', $context)) {
-            // Docentes: acceso al reporte de incidencias y capturas de Qawana.
+        $staff = has_capability('quizaccess/qawana:viewreports', $context);
+        $preview = launcher::is_preview($context, (int) $USER->id);
+
+        // A single branded panel: status (and profile, for teachers), buttons and the preview note.
+        $status = get_string('quizpanel_status', 'quizaccess_qawana');
+        if ($staff || $preview) {
+            $profile = \quizaccess_qawana\local\policy::decode($this->quizobj->get_quiz()->qawanapolicy ?? null)['profile'];
+            $status .= ' · ' . get_string(
+                'quizpanel_profile',
+                'quizaccess_qawana',
+                get_string('policy_profile_' . $profile, 'quizaccess_qawana')
+            );
+        }
+        $head = html_writer::div(
+            html_writer::empty_tag('img', ['src' => $OUTPUT->image_url('logo', 'quizaccess_qawana')->out(false),
+                'alt' => 'Qawana', 'class' => 'qawana-quizpanel-logo']) .
+            html_writer::span(html_writer::span('', 'qawana-quizpanel-dot') . s($status), 'qawana-quizpanel-status'),
+            'qawana-quizpanel-head'
+        );
+
+        $body = '';
+        if ($staff || $preview) {
+            // Students already see "taken in the app" in the access message; this is only for teachers.
+            $body .= html_writer::div(get_string('quizpanel_app', 'quizaccess_qawana'), 'qawana-quizpanel-text');
+        }
+        $actions = '';
+        if ($staff) {
+            // Teachers: link to the Qawana report of incidents and captures.
             $url = new moodle_url('/mod/quiz/accessrule/qawana/report.php', ['cmid' => $this->quizobj->get_cmid()]);
-            $messages[] = html_writer::link($url,
+            $actions .= html_writer::link(
+                $url,
                 \quizaccess_qawana\local\ui::icon('shield') . html_writer::span(get_string('reportbutton', 'quizaccess_qawana')),
-                ['class' => 'btn qawana-report-btn']);
+                ['class' => 'btn qawana-report-btn']
+            );
         }
-        global $USER;
-        if (launcher::is_preview($context, (int) $USER->id)) {
-            // Docentes y administradores: rendir el examen en Qawana como vista previa.
-            $messages[] = html_writer::div(
-                self::launch_button($this->quizobj->get_cmid(), get_string('previewbutton', 'quizaccess_qawana'),
-                    'btn btn-primary qawana-preview-btn') .
-                html_writer::div(get_string('previewbutton_help', 'quizaccess_qawana'), 'qawana-small text-muted mt-1'),
-                'qawana-preview');
+        if ($preview) {
+            // Teachers and administrators: take the exam in Qawana as a preview.
+            $actions .= self::launch_button(
+                $this->quizobj->get_cmid(),
+                get_string('previewbutton', 'quizaccess_qawana'),
+                'btn qawana-preview-btn'
+            );
         }
-        $messages[] = get_string('ruledescription', 'quizaccess_qawana');
-        if (!has_capability('quizaccess/qawana:viewreports', $context)) {
-            // Estudiantes: pueden adelantar su registro biométrico (rostro y cédula) con el teléfono.
+        if ($actions !== '') {
+            $body .= html_writer::div($actions, 'qawana-quizpanel-actions');
+        }
+        if ($preview) {
+            $body .= html_writer::div(get_string('previewbutton_help', 'quizaccess_qawana'), 'qawana-quizpanel-note');
+        }
+        if (!$staff) {
+            // Students: they can register their biometrics (face and ID document) early with their phone.
             $back = new moodle_url('/mod/quiz/view.php', ['id' => $this->quizobj->get_cmid()]);
-            $messages[] = html_writer::link(
+            $body .= html_writer::link(
                 new moodle_url('/mod/quiz/accessrule/qawana/identity.php', ['returnurl' => $back->out_as_local_url(false)]),
-                get_string('identitylink', 'quizaccess_qawana'), ['class' => 'qawana-identity-link']);
+                get_string('identitylink', 'quizaccess_qawana'),
+                ['class' => 'qawana-identity-link']
+            );
         }
-        return $messages;
+        return html_writer::div($head . $body, 'qawana-quizpanel');
     }
 }

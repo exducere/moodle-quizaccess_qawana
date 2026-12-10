@@ -17,21 +17,23 @@
 {{!
     @template quizaccess_qawana/report
 
-    Reporte de Qawana de un cuestionario: totales, filtros y lista de intentos.
+    Qawana report of a quiz: totals, filters and list of attempts.
 
     Example context (json):
     {
-        "title": "Reporte de Qawana: Examen final",
+        "title": "Qawana report: Final exam",
         "icons": {"shield": "", "filter": "", "search": "", "alert": "", "clock": "", "sort": "", "doc": "", "x": "", "back": ""},
         "totals": {"monitored": 2, "incidents": 7, "withincidents": 1, "annulled": 0, "held": 1},
         "withincidentslabel": "1/2",
         "action": "https://moodle.example/mod/quiz/accessrule/qawana/report.php",
         "cmid": 5,
         "f": {"q": "", "minvalue": "", "attemptvalue": "", "fromdate": "", "todate": ""},
-        "types": [{"value": "gaze_away", "name": "Mirada fuera de la pantalla", "selected": false}],
-        "rows": [{"fullname": "Ana Pérez", "email": "ana@example.edu", "attemptno": 1, "count": 5,
-            "level": "serious", "chips": [{"name": "Rostro cortado"}], "grade": "0,00 / 60,00",
-            "annulled": true, "date": "2/12/26, 23:56", "detailurl": "#", "reviewurl": "#"}],
+        "types": [{"value": "gaze_away", "name": "Looking away from the screen", "selected": false}],
+        "rows": [{"fullname": "Ana Perez", "email": "ana@example.edu", "attemptno": 1, "count": 5,
+            "level": "serious", "chips": [{"name": "Face cut off"}], "grade": "0.00 / 60.00",
+            "annulled": true, "date": "2/12/26, 23:56", "detailurl": "#", "reviewurl": "#",
+            "recording": true, "recviewurl": "#", "recdownloadurl": "#"}],
+        "showrecordings": true,
         "hasrows": true,
         "shown": 1
     }
@@ -133,6 +135,7 @@
                     <th scope="col">{{#str}} colincidents, quizaccess_qawana {{/str}}</th>
                     <th scope="col">{{#str}} colgrade, quizaccess_qawana {{/str}}</th>
                     <th scope="col"><a href="{{sorturl}}" class="qawana-sort">{{#str}} coldate, quizaccess_qawana {{/str}} {{{icons.sort}}}</a></th>
+                    {{#showrecordings}}<th scope="col">{{#str}} colrecording, quizaccess_qawana {{/str}}</th>{{/showrecordings}}
                     <th scope="col">{{#str}} colactions, quizaccess_qawana {{/str}}</th>
                 </tr>
             </thead>
@@ -162,9 +165,20 @@
                         {{#preview}}<span class="badge qawana-badge-preview">{{#str}} previewbadge, quizaccess_qawana {{/str}}</span>{{/preview}}
                     </td>
                     <td class="qawana-nowrap">{{date}}</td>
-                    <td class="qawana-actions">
-                        <a class="btn btn-sm qawana-btn-incidents" href="{{detailurl}}">{{{icons.shield}}} {{#str}} viewincidents, quizaccess_qawana {{/str}}</a>
-                        {{#reviewurl}}<a class="btn btn-sm btn-outline-secondary" href="{{reviewurl}}">{{{icons.doc}}} {{#str}} viewattempt, quizaccess_qawana {{/str}}</a>{{/reviewurl}}
+                    {{#showrecordings}}
+                    <td class="qawana-nowrap">
+                        {{#recording}}
+                        {{#recviewurl}}<a class="btn btn-sm btn-outline-secondary" href="{{recviewurl}}" target="_blank" rel="noopener">{{#str}} recordingview, quizaccess_qawana {{/str}}</a>{{/recviewurl}}
+                        {{#recdownloadurl}}<a class="btn btn-sm btn-outline-secondary" href="{{recdownloadurl}}" target="_blank" rel="noopener">{{#str}} recordingdownload, quizaccess_qawana {{/str}}</a>{{/recdownloadurl}}
+                        {{/recording}}
+                        {{^recording}}<span class="qawana-muted">-</span>{{/recording}}
+                    </td>
+                    {{/showrecordings}}
+                    <td class="qawana-actions-cell">
+                        <div class="qawana-actions">
+                            <a class="btn btn-sm qawana-btn-incidents" href="{{detailurl}}">{{{icons.shield}}} {{#str}} viewincidents, quizaccess_qawana {{/str}}</a>
+                            {{#reviewurl}}<a class="btn btn-sm btn-outline-secondary" href="{{reviewurl}}">{{{icons.doc}}} {{#str}} viewattempt, quizaccess_qawana {{/str}}</a>{{/reviewurl}}
+                        </div>
                     </td>
                 </tr>
                 {{/rows}}

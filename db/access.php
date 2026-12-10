@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
- * Capacidades de quizaccess_qawana.
+ * Capabilities of quizaccess_qawana.
  *
  * @package    quizaccess_qawana
  * @copyright  2026 Exducere Online
@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $capabilities = [
-    // Ver el reporte de Qawana (incidencias y capturas) de un cuestionario.
+    // View the Qawana report (incidents and captures) of a quiz.
     'quizaccess/qawana:viewreports' => [
         'riskbitmask' => RISK_PERSONAL,
         'captype' => 'read',
@@ -36,10 +36,31 @@ $capabilities = [
             'manager' => CAP_ALLOW,
         ],
     ],
-    // Anular un intento (poner una nota, 0 por omisión) y reversar la anulación.
+    // Annul an attempt (set a grade, 0 by default) and revert the annulment.
     'quizaccess/qawana:annulattempts' => [
         'riskbitmask' => RISK_PERSONAL,
         'captype' => 'write',
+        'contextlevel' => CONTEXT_MODULE,
+        'archetypes' => [
+            'editingteacher' => CAP_ALLOW,
+            'manager' => CAP_ALLOW,
+        ],
+    ],
+    // Watch the side recording (second camera) of an attempt. The "Qawana reviewer" role has it.
+    'quizaccess/qawana:viewrecordings' => [
+        'riskbitmask' => RISK_PERSONAL,
+        'captype' => 'read',
+        'contextlevel' => CONTEXT_MODULE,
+        'archetypes' => [
+            'teacher' => CAP_ALLOW,
+            'editingteacher' => CAP_ALLOW,
+            'manager' => CAP_ALLOW,
+        ],
+    ],
+    // Download the MP4 of the side recording (logged by the recordings service).
+    'quizaccess/qawana:downloadrecordings' => [
+        'riskbitmask' => RISK_PERSONAL,
+        'captype' => 'read',
         'contextlevel' => CONTEXT_MODULE,
         'archetypes' => [
             'editingteacher' => CAP_ALLOW,

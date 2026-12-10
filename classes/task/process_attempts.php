@@ -13,20 +13,20 @@
 //
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
 namespace quizaccess_qawana\task;
 
 /**
- * Revisa los intentos terminados con Qawana: publica o retiene la nota según las
- * incidencias y copia las fotos de evidencia a Moodle.
+ * Checks attempts finished with Qawana: releases or holds the grade depending on the
+ * incidents and copies the evidence photos into Moodle.
  *
  * @package    quizaccess_qawana
  * @copyright  2026 Exducere Online
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class process_attempts extends \core\task\scheduled_task {
-
     /**
-     * Nombre de la tarea.
+     * Task name.
      *
      * @return string
      */
@@ -35,7 +35,7 @@ class process_attempts extends \core\task\scheduled_task {
     }
 
     /**
-     * Ejecuta la tarea.
+     * Runs the task.
      */
     public function execute() {
         global $CFG;
@@ -45,7 +45,7 @@ class process_attempts extends \core\task\scheduled_task {
         }
         $n = \quizaccess_qawana\local\review::process_due(time());
         if ($n) {
-            mtrace("Qawana: {$n} intentos revisados.");
+            mtrace("Qawana: {$n} attempts reviewed.");
         }
     }
 }

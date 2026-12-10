@@ -15,10 +15,9 @@
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
- * Imagen de evidencia de una incidencia, sólo para quien puede ver el reporte de
- * este cuestionario. Se sirve la copia guardada en Moodle; si aún no está, se pide
- * al servicio de Qawana con las credenciales del sitio (que nunca llegan al
- * navegador) y se guarda en Moodle.
+ * Evidence image of an incident, only for users who can view the report of this quiz.
+ * The copy stored in Moodle is served; if it is not there yet, it is requested from the
+ * Qawana service with the site credentials (which never reach the browser) and stored in Moodle.
  *
  * @package    quizaccess_qawana
  * @copyright  2026 Exducere Online
@@ -33,6 +32,8 @@ use quizaccess_qawana\local\page;
 use quizaccess_qawana\local\report;
 
 $cmid = required_param('cmid', PARAM_INT);
+[$course, $cm] = get_course_and_cm_from_cmid($cmid, 'quiz');
+require_login($course, false, $cm);
 $sessionid = required_param('session', PARAM_ALPHANUMEXT);
 $evidenceid = required_param('id', PARAM_ALPHANUMEXT);
 $attemptid = optional_param('attemptid', 0, PARAM_INT);
@@ -57,7 +58,7 @@ if (!$file) {
         throw new moodle_exception('evidencenotfound', 'quizaccess_qawana');
     }
     if ($attempt && (int) ($rep->moodle_user_id ?? $attempt->userid) === (int) $attempt->userid) {
-        // Primera vez que se ve: queda guardada en Moodle junto al intento.
+        // First time it is viewed: it is stored in Moodle next to the attempt.
         $file = evidence_store::fetch($context, $attempt, $evidenceid, $client);
     } else {
         $bytes = $client->get_evidence($evidenceid);

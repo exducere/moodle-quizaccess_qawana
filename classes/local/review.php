@@ -13,59 +13,59 @@
 //
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
 namespace quizaccess_qawana\local;
 
 use mod_quiz\quiz_attempt;
 use mod_quiz\quiz_settings;
 
 /**
- * Revisión automática de los intentos terminados con Qawana.
+ * Automatic review of attempts finished with Qawana.
  *
- * Al terminar un intento, según el ajuste del cuestionario, su nota queda
- * retenida (sin calificación) mientras Qawana confirma si hubo incidencias.
- * Una tarea programada consulta el SaaS cada pocos minutos:
- *  - sin incidencias: publica la nota sola;
- *  - con incidencias: la deja retenida hasta que el docente revise
- *    (o anula el examen con nota 0 si así se configuró).
- * La misma tarea copia a Moodle las fotos de evidencia del intento.
+ * When an attempt finishes, depending on the quiz setting, its grade is held
+ * (not graded) while Qawana confirms whether there were incidents.
+ * A scheduled task queries the service every few minutes:
+ *  - no incidents: the grade is released automatically;
+ *  - incidents: the grade stays held until the teacher reviews it
+ *    (or the attempt is annulled with grade 0 if configured so).
+ * The same task copies the attempt's evidence photos into Moodle.
  *
  * @package    quizaccess_qawana
  * @copyright  2026 Exducere Online
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class review {
-
-    /** @var int Nada automático: el docente decide desde el reporte. */
+    /** @var int Nothing automatic: the teacher decides from the report. */
     const POLICY_NONE = 0;
 
-    /** @var int Retener la nota hasta que el docente revise las incidencias (por omisión). */
+    /** @var int Hold the grade until the teacher reviews the incidents (default). */
     const POLICY_HOLD = 1;
 
-    /** @var int Anular el examen (nota 0) si tiene incidencias. */
+    /** @var int Annul the attempt (grade 0) if it has incidents. */
     const POLICY_ANNUL = 2;
 
-    /** @var int[] Valores válidos. */
+    /** @var int[] Valid values. */
     const POLICIES = [self::POLICY_NONE, self::POLICY_HOLD, self::POLICY_ANNUL];
 
-    /** @var string Tabla de revisiones. */
+    /** @var string Reviews table. */
     const TABLE = 'quizaccess_qawana_check';
 
-    /** @var int Espera (s) tras terminar el intento antes de la primera consulta. */
+    /** @var int Wait (s) after the attempt finishes before the first query. */
     const FIRST_DELAY = 45;
 
-    /** @var int Espera máxima (s) a que la sesión de Qawana aparezca o termine. */
+    /** @var int Maximum wait (s) for the Qawana session to appear or finish. */
     const SESSION_WAIT = 1800;
 
-    /** @var int Espera máxima (s) a que la app termine de subir las fotos. */
+    /** @var int Maximum wait (s) for the app to finish uploading the photos. */
     const EVIDENCE_WAIT = 7200;
 
-    /** @var int Tras este tiempo (s) con errores se deja de intentar. */
+    /** @var int After this time (s) with errors, retries stop. */
     const GIVE_UP = 2 * DAYSECS;
 
     /**
-     * Ajuste del cuestionario.
+     * Quiz setting.
      *
-     * @param \stdClass $quiz con qawanaincidentpolicy (get_settings_sql)
+     * @param \stdClass $quiz with qawanaincidentpolicy (get_settings_sql)
      * @return int
      */
     public static function policy(\stdClass $quiz): int {
@@ -77,7 +77,7 @@ class review {
     }
 
     /**
-     * Observador de attempt_submitted y attempt_graded: registra la revisión y retiene la nota.
+     * Observer for attempt_submitted and attempt_graded: records the review and holds the grade.
      *
      * @param \core\event\base $event
      */
@@ -94,14 +94,16 @@ class review {
             }
             self::start($quizobj, $attempt, time());
         } catch (\Throwable $e) {
-            // Nunca impedir que el estudiante envíe su examen; la tarea programada lo reintenta.
-            debugging('Qawana: no se pudo registrar la revisión del intento ' . $event->objectid . ': ' . $e->getMessage(),
-                DEBUG_DEVELOPER);
+            // Never stop the student from submitting; the scheduled task retries.
+            debugging(
+                'Qawana: could not record the review of attempt ' . $event->objectid . ': ' . $e->getMessage(),
+                DEBUG_DEVELOPER
+            );
         }
     }
 
     /**
-     * Registra la revisión del intento y, si corresponde, retiene su nota.
+     * Records the review of the attempt and, if needed, holds its grade.
      *
      * @param quiz_settings $quizobj
      * @param \stdClass $attempt
@@ -122,25 +124,33 @@ class review {
                 'timemodified' => $now,
             ]);
         }
-        if ($attempt->state === quiz_attempt::FINISHED && self::policy($quizobj->get_quiz()) !== self::POLICY_NONE
-                && (!$check || $check->decision === null) && !annulment::last((int) $attempt->id)) {
+        if (
+            $attempt->state === quiz_attempt::FINISHED && self::policy($quizobj->get_quiz()) !== self::POLICY_NONE
+                && (!$check || $check->decision === null) && !annulment::last((int) $attempt->id)
+        ) {
             annulment::hold($quizobj, $attempt, ui::auto_reason('autohold_checking'));
         }
     }
 
     /**
-     * Configuración de la supervisión con la que se rindió el intento: la del último lanzamiento
-     * del estudiante para ese cuestionario antes de empezar el intento; si ya no está (los
-     * lanzamientos vencen), la del cuestionario hoy.
+     * Proctoring configuration used for the attempt: the one from the student's last launch
+     * for that quiz before the attempt started; if it is gone (launches expire), the quiz's
+     * current one.
      *
      * @param \stdClass $attempt
      * @return string JSON
      */
     public static function attempt_policy(\stdClass $attempt): string {
         global $DB;
-        $launches = $DB->get_records_select(launcher::TABLE_LAUNCH,
+        $launches = $DB->get_records_select(
+            launcher::TABLE_LAUNCH,
             'quizid = ? AND userid = ? AND timecreated <= ?',
-            [$attempt->quiz, $attempt->userid, (int) $attempt->timestart + 60], 'timecreated DESC', 'id, policy', 0, 1);
+            [$attempt->quiz, $attempt->userid, (int) $attempt->timestart + 60],
+            'timecreated DESC',
+            'id, policy',
+            0,
+            1
+        );
         $launch = reset($launches);
         if ($launch && !empty($launch->policy)) {
             return $launch->policy;
@@ -149,16 +159,23 @@ class review {
     }
 
     /**
-     * Procesa las revisiones pendientes que ya toca consultar (tarea programada).
+     * Processes the pending reviews that are due (scheduled task).
      *
      * @param int $now
      * @param int $limit
-     * @return int revisiones procesadas
+     * @return int reviews processed
      */
     public static function process_due(int $now, int $limit = 300): int {
         global $DB;
-        $due = $DB->get_records_select(self::TABLE, 'status = ? AND timenextcheck <= ?', ['pending', $now],
-            'timenextcheck ASC', '*', 0, $limit);
+        $due = $DB->get_records_select(
+            self::TABLE,
+            'status = ? AND timenextcheck <= ?',
+            ['pending', $now],
+            'timenextcheck ASC',
+            '*',
+            0,
+            $limit
+        );
         $byquiz = [];
         foreach ($due as $c) {
             $byquiz[$c->quizid][] = $c;
@@ -184,10 +201,10 @@ class review {
     }
 
     /**
-     * Revisa los intentos de un cuestionario con una sola consulta de sesiones al SaaS.
+     * Reviews the attempts of a quiz with a single sessions query to the service.
      *
      * @param quiz_settings $quizobj
-     * @param \stdClass[] $checks filas de quizaccess_qawana_check
+     * @param \stdClass[] $checks rows from quizaccess_qawana_check
      * @param int $now
      * @param report $report
      */
@@ -214,21 +231,27 @@ class review {
     }
 
     /**
-     * Revisa un intento: aplica el ajuste del cuestionario una vez y copia sus fotos a Moodle.
+     * Reviews an attempt: applies the quiz setting once and copies its photos into Moodle.
      *
      * @param quiz_settings $quizobj
      * @param \stdClass $check
      * @param \stdClass $attempt
-     * @param \stdClass|null $row fila del reporte (sesiones de Qawana del intento)
+     * @param \stdClass|null $row report row (Qawana sessions of the attempt)
      * @param int $now
      * @param report $report
      */
-    private static function process_attempt(quiz_settings $quizobj, \stdClass $check, \stdClass $attempt, ?\stdClass $row,
-            int $now, report $report): void {
+    private static function process_attempt(
+        quiz_settings $quizobj,
+        \stdClass $check,
+        \stdClass $attempt,
+        ?\stdClass $row,
+        int $now,
+        report $report
+    ): void {
         global $DB;
         $since = $now - (int) ($attempt->timefinish ?: $check->timecreated);
         if ($attempt->state !== quiz_attempt::FINISHED) {
-            // Moodle 5: enviado pero aún sin calificar; se espera a la calificación.
+            // Moodle 5: submitted but not graded yet; wait for grading.
             self::later($check, $now + 60);
             return;
         }
@@ -246,7 +269,7 @@ class review {
         }
         $running = array_filter($row->sessions, fn($s) => ($s->status ?? '') !== 'finished');
         if ($running && $since < 600) {
-            // La app aún puede estar enviando los últimos eventos.
+            // The app may still be sending the last events.
             self::later($check, $now + 60);
             return;
         }
@@ -257,7 +280,7 @@ class review {
             self::decide($quizobj, $attempt, $check->incidents);
         }
 
-        // Copia de las fotos a Moodle.
+        // Copy the photos into Moodle.
         $client = $report->client();
         $context = $quizobj->get_context();
         $total = 0;
@@ -289,8 +312,8 @@ class review {
     }
 
     /**
-     * Aplica el ajuste del cuestionario, sólo si la nota sigue retenida por Qawana
-     * (si el docente ya la publicó o anuló, se respeta su decisión).
+     * Applies the quiz setting, only if the grade is still held by Qawana
+     * (if the teacher already released or annulled it, their decision stands).
      *
      * @param quiz_settings $quizobj
      * @param \stdClass $attempt
@@ -304,15 +327,20 @@ class review {
         if ($incidents === 0) {
             annulment::release($quizobj, $attempt, ui::auto_reason('autorelease_clean'), annulment::SYSTEM);
         } else if (self::policy($quizobj->get_quiz()) === self::POLICY_ANNUL) {
-            annulment::annul($quizobj, $attempt, 0.0, ui::auto_reason('autoannul_flagged', $incidents),
-                annulment::SYSTEM);
+            annulment::annul(
+                $quizobj,
+                $attempt,
+                0.0,
+                ui::auto_reason('autoannul_flagged', $incidents),
+                annulment::SYSTEM
+            );
         } else {
             annulment::note_hold($quizobj, $attempt, ui::auto_reason('autohold_flagged', $incidents));
         }
     }
 
     /**
-     * Vuelve a consultar más tarde.
+     * Queries again later.
      *
      * @param \stdClass $check
      * @param int $when
@@ -325,7 +353,7 @@ class review {
     }
 
     /**
-     * Revisión terminada.
+     * Review finished.
      *
      * @param \stdClass $check
      * @param int $now
@@ -338,7 +366,7 @@ class review {
     }
 
     /**
-     * Falló la consulta (SaaS caído, sin red…): reintenta cada vez más espaciado.
+     * The query failed (service down, no network...): retries with increasing intervals.
      *
      * @param \stdClass $check
      * @param int $now
@@ -357,7 +385,7 @@ class review {
     }
 
     /**
-     * Observador de attempt_deleted: borra la revisión y las fotos copiadas del intento.
+     * Observer for attempt_deleted: deletes the review and the copied photos of the attempt.
      *
      * @param \mod_quiz\event\attempt_deleted $event
      */

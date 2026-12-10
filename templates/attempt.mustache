@@ -17,20 +17,21 @@
 {{!
     @template quizaccess_qawana/attempt
 
-    Detalle de un intento: datos del estudiante, anulación y tarjetas de incidencias con su captura.
+    Attempt detail: student data, annulment and timeline with the captures of each incident.
 
     Example context (json):
     {
         "icons": {"user": "", "back": "", "alert": "", "clock": "", "ban": "", "undo": "", "camera": "", "screen": "", "doc": ""},
-        "title": "Detalle del intento: Ana Pérez",
+        "title": "Attempt detail: Ana Perez",
         "reporturl": "#",
-        "fullname": "Ana Pérez", "username": "aperez", "email": "ana@example.edu",
-        "attemptno": 1, "started": "2 de diciembre", "finished": "2 de diciembre", "state": "Finalizado",
-        "grade": "48,00 / 60,00", "risk": 35, "risklevel": "minor",
-        "count": 1, "hascards": true,
-        "cards": [{"number": 1, "name": "Rostro cortado", "level": "serious", "severity": "Grave",
-            "description": "El rostro quedó cortado.", "time": "2/12/26 23:56:10", "cameraurl": "#", "screenurl": "#"}],
-        "canannul": true, "action": "#", "sesskey": "x", "cmid": 5, "attemptid": 9, "maxgrade": "60", "maxgradelabel": "60,00", "step": "0.01"
+        "fullname": "Ana Perez", "username": "aperez", "email": "ana@example.edu",
+        "attemptno": 1, "started": "2 December", "finished": "2 December", "state": "Finished",
+        "grade": "48.00 / 60.00", "risk": 35, "risklevel": "minor",
+        "count": 1, "timelinestatus": "serious", "timelinestatustext": "Serious incidents", "hastimeline": true,
+        "timeline": [{"time": "23:56", "fulltime": "2/12/26 23:56:10", "name": "Face cut off", "level": "serious",
+            "serious": true, "question": "Question 3", "hasphotos": true,
+            "photos": [{"url": "#", "label": "Camera"}, {"url": "#", "label": "Screen"}]}],
+        "canannul": true, "action": "#", "sesskey": "x", "cmid": 5, "attemptid": 9, "maxgrade": "60", "maxgradelabel": "60.00", "step": "0.01"
     }
 }}
 <div class="qawana-report">
@@ -43,7 +44,7 @@
         <div class="alert alert-danger" role="alert">{{#str}} reportunavailable, quizaccess_qawana {{/str}} {{error}}</div>
     {{/error}}
 
-    <div class="qawana-detail-grid">
+    <div class="qawana-detail-grid mb-4">
         <section class="qawana-panel">
             <h3 class="qawana-panel-title">{{#str}} studentinfo, quizaccess_qawana {{/str}}</h3>
             <dl class="qawana-info">
@@ -95,74 +96,112 @@
         </section>
     </div>
 
-    <section class="qawana-panel qawana-space">
-        <h3 class="qawana-panel-title">{{#str}} spacesection, quizaccess_qawana {{/str}}</h3>
-        {{#hasspace}}
-        <p class="qawana-muted">{{#str}} spacehelp, quizaccess_qawana, {{spacetime}} {{/str}}</p>
-        <div class="qawana-space-grid">
-            {{#spacephotos}}
-            <a class="qawana-space-photo" href="{{url}}" target="_blank" rel="noopener">
-                <img src="{{url}}" alt="{{label}}" loading="lazy">
-                <span>{{label}}</span>
-            </a>
-            {{/spacephotos}}
+    <details class="qawana-panel qawana-fold qawana-space mb-4">
+        <summary class="qawana-fold-head d-flex align-items-center justify-content-between">
+            <h3 class="qawana-panel-title">{{#str}} spacesection, quizaccess_qawana {{/str}}</h3>
+            <span class="btn btn-sm btn-outline-secondary qawana-toggle" aria-hidden="true"><span class="qawana-toggle-show">{{#str}} show, core {{/str}}</span><span class="qawana-toggle-hide d-none">{{#str}} hide, core {{/str}}</span></span>
+        </summary>
+        <div class="qawana-fold-body">
+            {{#hasspace}}
+            <p class="qawana-muted">{{#str}} spacehelp, quizaccess_qawana, {{spacetime}} {{/str}}</p>
+            <div class="qawana-space-grid">
+                {{#spacephotos}}
+                <a class="qawana-space-photo" href="{{url}}" target="_blank" rel="noopener">
+                    <img src="{{url}}" alt="{{label}}" loading="lazy">
+                    <span>{{label}}</span>
+                </a>
+                {{/spacephotos}}
+            </div>
+            {{/hasspace}}
+            {{#nospace}}<p class="qawana-muted">{{#str}} spacenone, quizaccess_qawana {{/str}}</p>{{/nospace}}
         </div>
-        {{/hasspace}}
-        {{#nospace}}<p class="qawana-muted">{{#str}} spacenone, quizaccess_qawana {{/str}}</p>{{/nospace}}
+    </details>
+
+    {{#hasbackup}}
+    <section class="qawana-panel qawana-backup mb-4">
+        <h3 class="qawana-panel-title">{{#str}} backupsection, quizaccess_qawana {{/str}} <span class="qawana-muted">({{backupcount}})</span></h3>
+        <p class="qawana-muted">{{#str}} backuphelp, quizaccess_qawana {{/str}}</p>
+        {{#backup}}
+        <h4 class="qawana-backup-question">{{title}}</h4>
+        <div class="qawana-space-grid">
+            {{#photos}}
+            {{#url}}
+            <a class="qawana-space-photo" href="{{url}}" target="_blank" rel="noopener">
+                <img src="{{url}}" alt="{{title}} · {{caption}}" loading="lazy">
+                <span>{{caption}}</span>
+            </a>
+            {{/url}}
+            {{^url}}<div class="qawana-space-photo qawana-muted"><span>{{caption}} · {{#str}} evidencepending, quizaccess_qawana {{/str}}</span></div>{{/url}}
+            {{/photos}}
+        </div>
+        {{/backup}}
     </section>
+    {{/hasbackup}}
 
     {{#haspolicy}}
-    <section class="qawana-panel qawana-policy">
-        <h3 class="qawana-panel-title">{{#str}} policy_attempt_heading, quizaccess_qawana {{/str}}</h3>
-        <p class="qawana-muted">{{#str}} policy_attempt_help, quizaccess_qawana {{/str}}</p>
-        <dl class="qawana-info">
-            {{#policyrows}}<dt>{{label}}</dt><dd>{{value}}</dd>{{/policyrows}}
-        </dl>
-    </section>
+    <details class="qawana-panel qawana-fold qawana-policy mb-4">
+        <summary class="qawana-fold-head d-flex align-items-center justify-content-between">
+            <h3 class="qawana-panel-title">{{#str}} policy_attempt_heading, quizaccess_qawana {{/str}}</h3>
+            <span class="btn btn-sm btn-outline-secondary qawana-toggle" aria-hidden="true"><span class="qawana-toggle-show">{{#str}} show, core {{/str}}</span><span class="qawana-toggle-hide d-none">{{#str}} hide, core {{/str}}</span></span>
+        </summary>
+        <div class="qawana-fold-body">
+            <p class="qawana-muted">{{#str}} policy_attempt_help, quizaccess_qawana {{/str}}</p>
+            <dl class="qawana-info">
+                {{#policyrows}}<dt>{{label}}</dt><dd>{{value}}</dd>{{/policyrows}}
+            </dl>
+        </div>
+    </details>
     {{/haspolicy}}
 
     {{#hashardware}}
-    <section class="qawana-panel qawana-hardware">
-        <h3 class="qawana-panel-title">{{#str}} hardwaresection, quizaccess_qawana {{/str}}</h3>
-        <p class="qawana-muted">{{#str}} hardwarehelp, quizaccess_qawana {{/str}}</p>
-        <dl class="qawana-info">
-            {{#hardware}}<dt>{{label}}</dt><dd>{{value}}</dd>{{/hardware}}
-        </dl>
-    </section>
+    <details class="qawana-panel qawana-fold qawana-hardware mb-4">
+        <summary class="qawana-fold-head d-flex align-items-center justify-content-between">
+            <h3 class="qawana-panel-title">{{#str}} hardwaresection, quizaccess_qawana {{/str}}</h3>
+            <span class="btn btn-sm btn-outline-secondary qawana-toggle" aria-hidden="true"><span class="qawana-toggle-show">{{#str}} show, core {{/str}}</span><span class="qawana-toggle-hide d-none">{{#str}} hide, core {{/str}}</span></span>
+        </summary>
+        <div class="qawana-fold-body">
+            <p class="qawana-muted">{{#str}} hardwarehelp, quizaccess_qawana {{/str}}</p>
+            <dl class="qawana-info">
+                {{#hardware}}<dt>{{label}}</dt><dd>{{value}}</dd>{{/hardware}}
+            </dl>
+        </div>
+    </details>
     {{/hashardware}}
 
-    <h3 class="qawana-incidents-title">{{{icons.alert}}} {{#str}} incidentscount, quizaccess_qawana, {{count}} {{/str}}</h3>
-    {{#hascards}}
-    <div class="qawana-cards">
-        {{#cards}}
-        <article class="qawana-card qawana-card-{{level}}">
-            <header class="qawana-card-head">
-                <span>{{name}}</span>
-                <span class="qawana-card-sev">{{severity}}</span>
-            </header>
-            {{#cameraurl}}
-                <a class="qawana-card-img" href="{{cameraurl}}" target="_blank" rel="noopener">
-                    <img src="{{cameraurl}}" alt="{{#str}} evidencecamera, quizaccess_qawana, {{number}} {{/str}}" loading="lazy">
-                </a>
-            {{/cameraurl}}
-            {{^cameraurl}}{{#screenurl}}
-                <a class="qawana-card-img" href="{{screenurl}}" target="_blank" rel="noopener">
-                    <img src="{{screenurl}}" alt="{{#str}} evidencescreen, quizaccess_qawana, {{number}} {{/str}}" loading="lazy">
-                </a>
-            {{/screenurl}}{{/cameraurl}}
-            {{#noimage}}<div class="qawana-card-noimg">{{{icons.camera}}}<span>{{imagetext}}</span></div>{{/noimage}}
-            <div class="qawana-card-body">
-                <p>{{description}}</p>
-                {{#cameraurl}}{{#screenurl}}
-                    <a class="qawana-card-link" href="{{screenurl}}" target="_blank" rel="noopener">{{{icons.screen}}} {{#str}} viewscreenshot, quizaccess_qawana {{/str}}</a>
-                {{/screenurl}}{{/cameraurl}}
-            </div>
-            <footer class="qawana-card-foot">{{{icons.clock}}} {{time}} <span class="qawana-card-num">#{{number}}</span></footer>
-        </article>
-        {{/cards}}
-    </div>
-    {{/hascards}}
-    {{^hascards}}{{^error}}<div class="qawana-empty">{{#str}} noincidents, quizaccess_qawana {{/str}}</div>{{/error}}{{/hascards}}
+    <section class="qawana-panel qawana-timeline-panel mb-4">
+        <header class="qawana-timeline-head">
+            <h3 class="qawana-panel-title">{{#str}} timelinecount, quizaccess_qawana, {{count}} {{/str}}</h3>
+            <span class="qawana-timeline-status qawana-timeline-status-{{timelinestatus}}">{{timelinestatustext}}</span>
+        </header>
+        {{#hastimeline}}
+        <ul class="qawana-timeline">
+            {{#timeline}}
+            <li class="qawana-timeline-item qawana-timeline-{{level}}">
+                <span class="qawana-timeline-time" title="{{fulltime}}">{{time}}</span>
+                <span class="qawana-timeline-axis"><i></i></span>
+                <div class="qawana-timeline-body">
+                    <div class="qawana-timeline-name{{#serious}} is-serious{{/serious}}">{{name}}</div>
+                    {{#question}}<div class="qawana-timeline-sub">{{question}}</div>{{/question}}
+                    {{#note}}<div class="qawana-timeline-sub">{{note}}</div>{{/note}}
+                    {{#policy}}<div class="qawana-timeline-sub">{{policy}}</div>{{/policy}}
+                    {{#pending}}<div class="qawana-timeline-sub">{{pending}}</div>{{/pending}}
+                    {{#hasphotos}}
+                    <div class="qawana-timeline-photos">
+                        {{#photos}}
+                        <a class="qawana-timeline-photo{{#space}} is-space{{/space}}" href="{{url}}" target="_blank" rel="noopener">
+                            <img src="{{url}}" alt="{{label}} · {{name}}" loading="lazy">
+                            <span>{{label}}</span>
+                        </a>
+                        {{/photos}}
+                    </div>
+                    {{/hasphotos}}
+                </div>
+            </li>
+            {{/timeline}}
+        </ul>
+        {{/hastimeline}}
+        {{^hastimeline}}{{^error}}<div class="qawana-empty">{{#str}} timelineempty, quizaccess_qawana {{/str}}</div>{{/error}}{{/hastimeline}}
+    </section>
 
     {{#canannul}}
     <dialog id="qawana-annul-dialog" class="qawana-dialog" aria-labelledby="qawana-annul-title">

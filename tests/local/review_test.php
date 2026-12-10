@@ -20,7 +20,7 @@ use mod_quiz\quiz_attempt;
 use mod_quiz\quiz_settings;
 
 /**
- * Pruebas de la nota retenida por incidencias y de la revisión automática con Qawana.
+ * Tests for grades held because of incidents and for the automatic review with Qawana.
  *
  * @package    quizaccess_qawana
  * @copyright  2026 Exducere Online
@@ -29,12 +29,12 @@ use mod_quiz\quiz_settings;
  * @covers     \quizaccess_qawana\local\evidence_store
  */
 final class review_test extends \advanced_testcase {
-
     /**
-     * Cuestionario de 4 preguntas sobre 60 puntos con un intento terminado (3 de 4 correctas = 45).
+     * Quiz with 4 questions worth 60 marks and a finished attempt (3 of 4 correct = 45).
      *
-     * @param int $policy qué hacer con la nota si hay incidencias (por omisión, nada: estas pruebas son de la anulación manual)
-     * @return array [quiz_settings, intento, estudiante, docente]
+     * @param int $policy what to do with the grade when there are incidents
+     *     (default: nothing; these tests are about manual annulment)
+     * @return array [quiz_settings, attempt, student, teacher]
      */
     private function quiz_with_attempt(int $policy = review::POLICY_HOLD): array {
         global $CFG;
@@ -61,15 +61,24 @@ final class review_test extends \advanced_testcase {
         quiz_start_new_attempt($quizobj, $quba, $attempt, 1, $now);
         quiz_attempt_save_started($quizobj, $quba, $attempt);
         $attemptobj = quiz_attempt::create($attempt->id);
-        $attemptobj->process_submitted_actions($now, false,
-            [1 => ['answer' => 1], 2 => ['answer' => 1], 3 => ['answer' => 1], 4 => ['answer' => 0]]);
-        $attemptobj->process_submit($now, false);
-        $attemptobj->process_grade_submission($now);
+        $attemptobj->process_submitted_actions(
+            $now,
+            false,
+            [1 => ['answer' => 1], 2 => ['answer' => 1], 3 => ['answer' => 1], 4 => ['answer' => 0]]
+        );
+        if (method_exists($attemptobj, 'process_submit')) {
+            // Moodle 5.0+: submit, then grade.
+            $attemptobj->process_submit($now, false);
+            $attemptobj->process_grade_submission($now);
+        } else {
+            // Moodle 4.5: finishing the attempt also grades it.
+            $attemptobj->process_finish($now, false);
+        }
         return [$quizobj, $this->attempt($attempt->id), $student, $teacher];
     }
 
     /**
-     * Fila actual del intento.
+     * Current row of the attempt.
      *
      * @param int $id
      * @return \stdClass
@@ -80,7 +89,7 @@ final class review_test extends \advanced_testcase {
     }
 
     /**
-     * Nota final del estudiante en el cuestionario.
+     * Student's final grade in the quiz.
      *
      * @param quiz_settings $quizobj
      * @param int $userid
@@ -92,7 +101,7 @@ final class review_test extends \advanced_testcase {
     }
 
     /**
-     * Reporte falso: una sesión de Qawana para el intento, con las incidencias y fotos indicadas.
+     * Fake report: one Qawana session for the attempt, with the given incidents and photos.
      *
      * @param quiz_settings $quizobj
      * @param \stdClass $attempt
@@ -102,10 +111,19 @@ final class review_test extends \advanced_testcase {
      */
     private function fake_report(quiz_settings $quizobj, \stdClass $attempt, int $incidents, array $evidence = []): report {
         $client = new class extends api_client {
-            /** @var int Fotos pedidas al SaaS. */
+            /** @var int Photos requested from the service. */
             public int $downloads = 0;
+            /**
+             * Test double without HTTP configuration.
+             */
             public function __construct() {
             }
+            /**
+             * Returns a fake JPEG and counts the download.
+             *
+             * @param string $evidenceid
+             * @return string
+             */
             public function get_evidence(string $evidenceid): string {
                 $this->downloads++;
                 return "\xFF\xD8\xFF\xE0fake-jpeg-" . $evidenceid;
@@ -118,13 +136,27 @@ final class review_test extends \advanced_testcase {
         $rep = (object) ['session_id' => 's1', 'moodle_user_id' => $attempt->userid, 'quiz_id' => $quizobj->get_quizid(),
             'events' => [], 'evidence' => array_map(fn($id, $up) => (object) ['evidence_id' => $id, 'kind' => 'webcam_frame',
                 'sha256' => $id, 'uploaded' => $up], array_keys($evidence), array_values($evidence))];
-        return new class($quizobj, $client, $attempt, $session, $rep) extends report {
+        return new class ($quizobj, $client, $attempt, $session, $rep) extends report {
             /** @var array */
             private array $fake;
+            /**
+             * Keeps the fake attempt, session and report.
+             *
+             * @param quiz_settings $q
+             * @param api_client $c
+             * @param \stdClass $a
+             * @param \stdClass $s
+             * @param \stdClass $r
+             */
             public function __construct(quiz_settings $q, api_client $c, \stdClass $a, \stdClass $s, \stdClass $r) {
                 parent::__construct($q, $c);
                 $this->fake = [$a, $s, $r];
             }
+            /**
+             * One row for the fake attempt.
+             *
+             * @return array
+             */
             public function rows(): array {
                 [$a, $s] = $this->fake;
                 return [(object) ['attemptid' => $a->id, 'attempt' => $a, 'userid' => $a->userid, 'sessions' => [$s],
@@ -132,9 +164,22 @@ final class review_test extends \advanced_testcase {
                     'evidence_count' => $s->evidence_count, 'time' => $a->timestart, 'annul' => null, 'user' => null,
                     'risk' => 0]];
             }
+            /**
+             * The fake session report.
+             *
+             * @param string $sessionid
+             * @param bool $fresh
+             * @return \stdClass
+             */
             public function session_report(string $sessionid, bool $fresh = false): \stdClass {
                 return $this->fake[2];
             }
+            /**
+             * No incidents.
+             *
+             * @param array $sessions
+             * @return array
+             */
             public function incidents(array $sessions): array {
                 return [];
             }
@@ -142,12 +187,12 @@ final class review_test extends \advanced_testcase {
     }
 
     /**
-     * Corre la revisión del intento como lo haría la tarea programada.
+     * Runs the attempt review as the scheduled task would.
      *
      * @param quiz_settings $quizobj
      * @param \stdClass $attempt
      * @param report $report
-     * @return \stdClass fila de quizaccess_qawana_check
+     * @return \stdClass row from quizaccess_qawana_check
      */
     private function run_check(quiz_settings $quizobj, \stdClass $attempt, report $report): \stdClass {
         global $DB;
@@ -157,7 +202,7 @@ final class review_test extends \advanced_testcase {
     }
 
     /**
-     * ¿El estudiante tiene nota en el cuestionario?
+     * Does the student have a grade in the quiz?
      *
      * @param quiz_settings $quizobj
      * @param int $userid
@@ -178,7 +223,7 @@ final class review_test extends \advanced_testcase {
         $this->assertNotNull(annulment::held($attempt->id));
         $this->assertSame('0', (string) annulment::held($attempt->id)->actorid);
         $this->assertEquals(1, $DB->count_records(review::TABLE, ['attemptid' => $attempt->id, 'status' => 'pending']));
-        // Moodle sabe lo que sacó (45/60), sólo no se publica.
+        // Moodle knows the marks (45/60), they are just not released.
         $this->assertEqualsWithDelta(3.0, annulment::earned($attempt), 0.00001);
     }
 
@@ -195,7 +240,7 @@ final class review_test extends \advanced_testcase {
         $file = evidence_store::get($quizobj->get_context(), (int) $attempt->id, 'e1');
         $this->assertNotNull($file);
         $this->assertStringStartsWith("\xFF\xD8", $file->get_content());
-        // Una segunda pasada no vuelve a descargar.
+        // A second pass does not download again.
         $this->assertSame(2, $report->client()->downloads);
         evidence_store::fetch($quizobj->get_context(), $attempt, 'e1', $report->client());
         $this->assertSame(2, $report->client()->downloads);
@@ -214,11 +259,11 @@ final class review_test extends \advanced_testcase {
         $this->setUser($teacher);
         try {
             annulment::release($quizobj, $this->attempt($attempt->id), '');
-            $this->fail('Se publicó sin detalle');
+            $this->fail('Released without details');
         } catch (\moodle_exception $e) {
             $this->assertSame('reasonrequired', $e->errorcode);
         }
-        annulment::release($quizobj, $this->attempt($attempt->id), 'Revisé las fotos: era su hermano pasando');
+        annulment::release($quizobj, $this->attempt($attempt->id), 'Checked the photos: it was their brother walking by');
         $this->assertEqualsWithDelta(45.0, $this->final_grade_or_null($quizobj, $student->id), 0.001);
         $this->assertSame(annulment::RELEASE, annulment::last($attempt->id)->action);
         $this->assertEquals($teacher->id, annulment::last($attempt->id)->actorid);
@@ -228,12 +273,12 @@ final class review_test extends \advanced_testcase {
         $this->resetAfterTest();
         [$quizobj, $attempt, $student, $teacher] = $this->quiz_with_attempt();
         $this->setUser($teacher);
-        annulment::annul($quizobj, $attempt, 0, 'Uso de teléfono confirmado en las fotos');
+        annulment::annul($quizobj, $attempt, 0, 'Phone use confirmed in the photos');
         $this->assertEqualsWithDelta(0.0, $this->final_grade_or_null($quizobj, $student->id), 0.001);
-        // La revisión automática ya no cambia lo que decidió el docente.
+        // The automatic review no longer changes the teacher's decision.
         $this->run_check($quizobj, $attempt, $this->fake_report($quizobj, $attempt, 0));
         $this->assertNotNull(annulment::active($attempt->id));
-        annulment::revert($quizobj, $this->attempt($attempt->id), 'Apelación aceptada');
+        annulment::revert($quizobj, $this->attempt($attempt->id), 'Appeal accepted');
         $this->assertEqualsWithDelta(45.0, $this->final_grade_or_null($quizobj, $student->id), 0.001);
     }
 
@@ -253,7 +298,7 @@ final class review_test extends \advanced_testcase {
         [$quizobj, $attempt, $student] = $this->quiz_with_attempt(review::POLICY_NONE);
         $this->assertEqualsWithDelta(45.0, $this->final_grade_or_null($quizobj, $student->id), 0.001);
         $this->assertNull(annulment::last($attempt->id));
-        // Igual se revisa para copiar las fotos a Moodle.
+        // It is still reviewed to copy the photos into Moodle.
         $this->assertEquals(1, $DB->count_records(review::TABLE, ['attemptid' => $attempt->id]));
         $check = $this->run_check($quizobj, $attempt, $this->fake_report($quizobj, $attempt, 4, ['e9' => true]));
         $this->assertEquals(1, $check->evidencestored);

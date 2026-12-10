@@ -17,7 +17,7 @@
 namespace quizaccess_qawana\local;
 
 /**
- * El plugin decide igual que Moodle: excepciones (overrides) y reglas de acceso.
+ * The plugin decides like Moodle does: overrides and access rules.
  *
  * @package    quizaccess_qawana
  * @copyright  2026 Exducere Online
@@ -25,13 +25,12 @@ namespace quizaccess_qawana\local;
  * @covers     \quizaccess_qawana\local\access
  */
 final class access_test extends \advanced_testcase {
-
     /**
-     * Cuestionario con una pregunta, ajustes dados y Qawana activado.
+     * Quiz with one question, the given settings and Qawana enabled.
      *
      * @param \stdClass $course
      * @param array $settings
-     * @return \stdClass módulo
+     * @return \stdClass course module
      */
     private function quiz(\stdClass $course, array $settings): \stdClass {
         global $DB;
@@ -40,32 +39,33 @@ final class access_test extends \advanced_testcase {
         $cat = $qgen->create_question_category(['contextid' => \context_module::instance($quiz->cmid)->id]);
         $q = $qgen->create_question('truefalse', null, ['category' => $cat->id]);
         quiz_add_quiz_question($q->id, $quiz);
+        \mod_quiz\quiz_settings::create($quiz->id)->get_grade_calculator()->recompute_quiz_sumgrades();
         $DB->insert_record('quizaccess_qawana', (object) ['quizid' => $quiz->id, 'required' => 1, 'incidentpolicy' => 1]);
         return get_coursemodule_from_instance('quiz', $quiz->id);
     }
 
-    public function test_cerrado_con_excepcion_de_usuario(): void {
+    public function test_closed_with_user_override(): void {
         global $CFG, $DB;
         require_once($CFG->dirroot . '/mod/quiz/locallib.php');
         $this->resetAfterTest();
         $gen = $this->getDataGenerator();
         $course = $gen->create_course();
-        $conexcepcion = $gen->create_and_enrol($course, 'student');
-        $sinexcepcion = $gen->create_and_enrol($course, 'student');
+        $withoverride = $gen->create_and_enrol($course, 'student');
+        $withoutoverride = $gen->create_and_enrol($course, 'student');
         $now = time();
         $cm = $this->quiz($course, ['timeopen' => $now - 2 * DAYSECS, 'timeclose' => $now - DAYSECS, 'timelimit' => 600]);
-        $DB->insert_record('quiz_overrides', (object) ['quiz' => $cm->instance, 'userid' => $conexcepcion->id,
+        $DB->insert_record('quiz_overrides', (object) ['quiz' => $cm->instance, 'userid' => $withoverride->id,
             'timeclose' => $now + DAYSECS, 'timelimit' => 1200, 'attempts' => 2]);
 
-        $this->setUser($sinexcepcion);
-        $s = access::status($cm, (int) $sinexcepcion->id, $now);
+        $this->setUser($withoutoverride);
+        $s = access::status($cm, (int) $withoutoverride->id, $now);
         $this->assertFalse($s['canstart']);
         $this->assertNotEmpty($s['blockedreasons']);
         $this->assertSame($now - DAYSECS, $s['timeclose']);
         $this->assertFalse($s['overridden']);
 
-        $this->setUser($conexcepcion);
-        $s = access::status($cm, (int) $conexcepcion->id, $now);
+        $this->setUser($withoverride);
+        $s = access::status($cm, (int) $withoverride->id, $now);
         $this->assertTrue($s['canstart']);
         $this->assertSame([], $s['blockedreasons']);
         $this->assertSame($now + DAYSECS, $s['timeclose']);
@@ -74,14 +74,15 @@ final class access_test extends \advanced_testcase {
         $this->assertTrue($s['overridden']);
     }
 
-    public function test_contrasena_red_e_intentos(): void {
+    public function test_password_network_and_attempts(): void {
         $this->resetAfterTest();
         $gen = $this->getDataGenerator();
         $course = $gen->create_course();
         $student = $gen->create_and_enrol($course, 'student');
         $this->setUser($student);
 
-        $cm = $this->quiz($course, ['password' => 'clave123']);
+        // Moodle 4.5 takes the password from the form field quizpassword; 5.x from password.
+        $cm = $this->quiz($course, ['password' => 'secret123', 'quizpassword' => 'secret123']);
         $s = access::status($cm, (int) $student->id);
         $this->assertTrue($s['canstart']);
         $this->assertTrue($s['requirespassword']);

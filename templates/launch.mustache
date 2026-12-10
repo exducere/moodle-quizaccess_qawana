@@ -17,13 +17,15 @@
 {{!
     @template quizaccess_qawana/launch
 
-    Página para empezar el examen en Qawana: tres pasos en tarjetas.
+    Page to start the exam in Qawana: three steps shown as cards.
 
     Example context (json):
     {
         "logo": "https://example.org/logo.png",
-        "quizname": "Parcial 1",
+        "quizname": "Midterm 1",
         "code": "QW-T37D-E7Z3",
+        "statusurl": "https://moodle.example/mod/quiz/accessrule/qawana/launchstatus.php?id=1&sesskey=x",
+        "viewurl": "https://moodle.example/mod/quiz/view.php?id=2",
         "expires": "20:58",
         "launchurl": "qawana://launch?token=abc",
         "downloadurl": "https://example.org/qawana.dmg",
@@ -31,7 +33,7 @@
         "againform": "<form></form>",
         "preview": false,
         "blocked": false,
-        "reasons": [{"text": "Este cuestionario está cerrado."}],
+        "reasons": [{"text": "This quiz is closed."}],
         "backurl": "https://example.org/mod/quiz/view.php?id=1"
     }
 }}
@@ -108,4 +110,32 @@
 </div>
 {{#js}}
 require(['core/copy_to_clipboard']);
+{{#statusurl}}
+// When the app uses the code or the attempt finishes, go back to the quiz start (at most 2 h).
+(function() {
+    var statusurl = '{{{statusurl}}}';
+    var viewurl = '{{{viewurl}}}';
+    var checks = 0;
+    var timer = setInterval(function() {
+        if (++checks > 1440) {
+            clearInterval(timer);
+            return;
+        }
+        fetch(statusurl, {credentials: 'same-origin', cache: 'no-store'})
+            .then(function(r) {
+                return r.ok ? r.json() : null;
+            })
+            .then(function(s) {
+                if (s && (s.used || s.finished)) {
+                    clearInterval(timer);
+                    window.location.replace(viewurl);
+                }
+                return s;
+            })
+            .catch(function() {
+                // No network: retried on the next cycle.
+            });
+    }, 5000);
+})();
+{{/statusurl}}
 {{/js}}

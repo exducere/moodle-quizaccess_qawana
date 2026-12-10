@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
- * Funciones de la librería de quizaccess_qawana.
+ * Library functions for quizaccess_qawana.
  *
  * @package    quizaccess_qawana
  * @copyright  2026 Exducere Online
@@ -23,10 +23,10 @@
  */
 
 /**
- * Se ejecuta al guardar el código de registro: vincula este Moodle con el SaaS.
+ * Runs when the registration code is saved: links this Moodle site with the Qawana service.
  *
- * Guarda site_id, el secreto del sitio y la clave pública de firma, borra el
- * código (es de un solo uso) y descarga la primera licencia.
+ * Stores site_id, the site secret and the public signing key, clears the code
+ * (it can be used once) and downloads the first licence.
  */
 function quizaccess_qawana_register_site(): void {
     $code = trim((string) get_config('quizaccess_qawana', 'registrationcode'));
@@ -38,7 +38,7 @@ function quizaccess_qawana_register_site(): void {
         $client->register_site($code);
         \quizaccess_qawana\local\license::refresh();
     } catch (\moodle_exception $e) {
-        debugging('Qawana: no se pudo registrar el sitio: ' . $e->getMessage(), DEBUG_NORMAL);
+        debugging('Qawana: could not register the site: ' . $e->getMessage(), DEBUG_NORMAL);
     } finally {
         set_config('registrationcode', '', 'quizaccess_qawana');
     }

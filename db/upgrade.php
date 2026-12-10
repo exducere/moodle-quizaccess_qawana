@@ -15,11 +15,7 @@
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
- * Actualizaciones de la base de datos de quizaccess_qawana.
- *
- * El plugin nació con este nombre en la versión 2026120400; los pasos del
- * antiguo quizaccess_kawana ya están en install.xml. Los datos de un
- * quizaccess_kawana instalado se copian en db/install.php.
+ * Upgrade steps for quizaccess_qawana.
  *
  * @package    quizaccess_qawana
  * @copyright  2026 Exducere Online
@@ -27,22 +23,14 @@
  */
 
 /**
- * Actualiza el esquema.
+ * Upgrades the plugin.
  *
  * @param int $oldversion
  * @return bool
  */
 function xmldb_quizaccess_qawana_upgrade($oldversion) {
-    if ($oldversion < 2026120402) {
-        // La 0.4.1 traía la URL de descarga vacía; desde la 0.4.2 el valor por
-        // omisión es el sitio de Qawana. Sólo se rellena si sigue vacía.
-        if (trim((string) get_config('quizaccess_qawana', 'downloadurl')) === '') {
-            set_config('downloadurl', 'https://kawana.app/', 'quizaccess_qawana');
-        }
-        upgrade_plugin_savepoint(true, 2026120402, 'quizaccess', 'qawana');
-    }
     if ($oldversion < 2026120600) {
-        // Historial de anulaciones de intentos (reportes de Qawana en Moodle).
+        // Attempt annulment history (Qawana reports in Moodle).
         global $DB;
         $dbman = $DB->get_manager();
         $table = new xmldb_table('quizaccess_qawana_annul');
@@ -68,9 +56,9 @@ function xmldb_quizaccess_qawana_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026120600, 'quizaccess', 'qawana');
     }
     if ($oldversion < 2026120601) {
-        // Qué hacer con la nota cuando el intento tiene incidencias (por omisión, retenerla
-        // hasta que el docente revise) y revisión automática de cada intento, con copia de
-        // sus fotos en Moodle.
+        // What to do with the grade when the attempt has incidents (by default, hold it
+        // until the teacher reviews it) and automatic review of each attempt, copying
+        // its photos into Moodle.
         global $DB;
         $dbman = $DB->get_manager();
         $settings = new xmldb_table('quizaccess_qawana');
@@ -101,19 +89,9 @@ function xmldb_quizaccess_qawana_upgrade($oldversion) {
         }
         upgrade_plugin_savepoint(true, 2026120601, 'quizaccess', 'qawana');
     }
-    if ($oldversion < 2026120607) {
-        // Casen (2026-12-06): el instalador se descarga de https://download.qawana.app/.
-        // Sólo se cambian los valores por omisión anteriores; una URL propia de la institución se respeta.
-        $current = strtolower(rtrim(trim((string) get_config('quizaccess_qawana', 'downloadurl')), '/'));
-        $old = ['', 'https://kawana.app', 'http://kawana.app', 'https://qawana.app', 'https://dashboard.qawana.app/descargar'];
-        if (in_array($current, $old, true)) {
-            set_config('downloadurl', 'https://download.qawana.app/', 'quizaccess_qawana');
-        }
-        upgrade_plugin_savepoint(true, 2026120607, 'quizaccess', 'qawana');
-    }
     if ($oldversion < 2026120900) {
-        // Casen (2026-12-08): configuración de la supervisión por cuestionario (perfil y controles),
-        // la que tuvo cada lanzamiento y la que quedó en cada intento revisado.
+        // Per-quiz proctoring configuration (profile and controls), the one each launch
+        // had and the one stored with each reviewed attempt.
         global $DB;
         $dbman = $DB->get_manager();
         $field = new xmldb_field('policy', XMLDB_TYPE_TEXT, null, null, null, null, null, 'incidentpolicy');
@@ -132,6 +110,12 @@ function xmldb_quizaccess_qawana_upgrade($oldversion) {
             $dbman->add_field($table, $field);
         }
         upgrade_plugin_savepoint(true, 2026120900, 'quizaccess', 'qawana');
+    }
+    if ($oldversion < 2026121006) {
+        // Second camera: capabilities to watch and download the side recording and the
+        // "Qawana reviewer" role. A site that already has a role with that short name keeps it.
+        \quizaccess_qawana\local\recordings::ensure_reviewer_role();
+        upgrade_plugin_savepoint(true, 2026121006, 'quizaccess', 'qawana');
     }
     return true;
 }

@@ -9,8 +9,8 @@
         <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
         <FIELD NAME="quizid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Foreign key to quiz.id"/>
         <FIELD NAME="required" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Whether the Qawana app is required"/>
-        <FIELD NAME="incidentpolicy" TYPE="int" LENGTH="2" NOTNULL="true" DEFAULT="1" SEQUENCE="false" COMMENT="Qué hacer con la nota si el intento tiene incidencias: 0 nada, 1 retener hasta revisar, 2 anular"/>
-        <FIELD NAME="policy" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Configuración de la supervisión: JSON con el perfil y los controles que cambió el docente (classes/local/policy.php)"/>
+        <FIELD NAME="incidentpolicy" TYPE="int" LENGTH="2" NOTNULL="true" DEFAULT="1" SEQUENCE="false" COMMENT="What to do with the grade when the attempt has incidents: 0 nothing, 1 hold until reviewed, 2 annul"/>
+        <FIELD NAME="policy" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Proctoring configuration: JSON with the profile and the controls changed by the teacher (classes/local/policy.php)"/>
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
@@ -24,9 +24,9 @@
         <FIELD NAME="cmid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Course module of the quiz"/>
         <FIELD NAME="quizid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
         <FIELD NAME="launchref" TYPE="char" LENGTH="64" NOTNULL="true" SEQUENCE="false" COMMENT="Random reference sent to Qawana"/>
-        <FIELD NAME="sessionid" TYPE="char" LENGTH="64" NOTNULL="true" DEFAULT="" SEQUENCE="false" COMMENT="Qawana exam session id"/>
+        <FIELD NAME="sessionid" TYPE="char" LENGTH="64" NOTNULL="true" SEQUENCE="false" COMMENT="Qawana exam session id"/>
         <FIELD NAME="wstokenid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="external_tokens.id issued to the app for this launch"/>
-        <FIELD NAME="policy" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Configuración de la supervisión vigente al abrir el examen (JSON resuelto)"/>
+        <FIELD NAME="policy" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Proctoring configuration in force when the exam was opened (resolved JSON)"/>
         <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
         <FIELD NAME="timeexpires" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
       </FIELDS>
@@ -54,18 +54,18 @@
         <INDEX NAME="timeexpires" UNIQUE="false" FIELDS="timeexpires"/>
       </INDEXES>
     </TABLE>
-    <TABLE NAME="quizaccess_qawana_annul" COMMENT="Historial de anulaciones de intentos y sus reversiones (quién, cuándo, motivo, notas)">
+    <TABLE NAME="quizaccess_qawana_annul" COMMENT="History of attempt annulments and reverts (who, when, reason, grades)">
       <FIELDS>
         <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
         <FIELD NAME="quizid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
         <FIELD NAME="attemptid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="quiz_attempts.id"/>
-        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Estudiante dueño del intento"/>
-        <FIELD NAME="action" TYPE="char" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="annul o revert"/>
-        <FIELD NAME="reason" TYPE="text" NOTNULL="true" SEQUENCE="false" COMMENT="Detalle obligatorio escrito por el docente"/>
-        <FIELD NAME="grade" TYPE="number" LENGTH="10" NOTNULL="false" SEQUENCE="false" DECIMALS="5" COMMENT="Nota puesta, en la escala de calificación del cuestionario"/>
-        <FIELD NAME="oldsumgrades" TYPE="number" LENGTH="10" NOTNULL="false" SEQUENCE="false" DECIMALS="5" COMMENT="sumgrades del intento antes del cambio"/>
-        <FIELD NAME="newsumgrades" TYPE="number" LENGTH="10" NOTNULL="false" SEQUENCE="false" DECIMALS="5" COMMENT="sumgrades del intento después del cambio"/>
-        <FIELD NAME="actorid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Docente que hizo el cambio"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Student who owns the attempt"/>
+        <FIELD NAME="action" TYPE="char" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="annul, revert, hold or release"/>
+        <FIELD NAME="reason" TYPE="text" NOTNULL="true" SEQUENCE="false" COMMENT="Required details written by the teacher"/>
+        <FIELD NAME="grade" TYPE="number" LENGTH="10" NOTNULL="false" SEQUENCE="false" DECIMALS="5" COMMENT="Grade set, in the quiz grade scale"/>
+        <FIELD NAME="oldsumgrades" TYPE="number" LENGTH="10" NOTNULL="false" SEQUENCE="false" DECIMALS="5" COMMENT="Attempt sumgrades before the change"/>
+        <FIELD NAME="newsumgrades" TYPE="number" LENGTH="10" NOTNULL="false" SEQUENCE="false" DECIMALS="5" COMMENT="Attempt sumgrades after the change"/>
+        <FIELD NAME="actorid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Teacher who made the change (0 = automatic Qawana action)"/>
         <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
       </FIELDS>
       <KEYS>
@@ -78,20 +78,20 @@
         <INDEX NAME="attemptid" UNIQUE="false" FIELDS="attemptid"/>
       </INDEXES>
     </TABLE>
-    <TABLE NAME="quizaccess_qawana_check" COMMENT="Revisión automática de cada intento terminado: incidencias en Qawana y copia de sus fotos en Moodle">
+    <TABLE NAME="quizaccess_qawana_check" COMMENT="Automatic review of each finished attempt: Qawana incidents and copy of its photos into Moodle">
       <FIELDS>
         <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
         <FIELD NAME="quizid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
         <FIELD NAME="attemptid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="quiz_attempts.id"/>
         <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
-        <FIELD NAME="status" TYPE="char" LENGTH="10" NOTNULL="true" DEFAULT="pending" SEQUENCE="false" COMMENT="pending o done"/>
-        <FIELD NAME="decision" TYPE="char" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="clean, flagged o nosession"/>
+        <FIELD NAME="status" TYPE="char" LENGTH="10" NOTNULL="true" DEFAULT="pending" SEQUENCE="false" COMMENT="pending or done"/>
+        <FIELD NAME="decision" TYPE="char" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="clean, flagged or nosession"/>
         <FIELD NAME="incidents" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
-        <FIELD NAME="evidencetotal" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Fotos subidas a Qawana"/>
-        <FIELD NAME="evidencestored" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Fotos copiadas a Moodle"/>
+        <FIELD NAME="evidencetotal" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Photos uploaded to Qawana"/>
+        <FIELD NAME="evidencestored" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Photos copied into Moodle"/>
         <FIELD NAME="tries" TYPE="int" LENGTH="5" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
         <FIELD NAME="lasterror" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false"/>
-        <FIELD NAME="policy" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Configuración de la supervisión con la que se rindió el intento (JSON resuelto)"/>
+        <FIELD NAME="policy" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Proctoring configuration the attempt was taken with (resolved JSON)"/>
         <FIELD NAME="timenextcheck" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
         <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
         <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>

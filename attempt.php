@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
- * Detalle de un intento en el reporte de Qawana: incidencias con sus capturas y anulación.
+ * Attempt detail in the Qawana report: incidents with their captures, and annulment.
  *
  * @package    quizaccess_qawana
  * @copyright  2026 Exducere Online
@@ -31,6 +31,8 @@ use quizaccess_qawana\local\report;
 use quizaccess_qawana\local\ui;
 
 $cmid = required_param('cmid', PARAM_INT);
+[$course, $cm] = get_course_and_cm_from_cmid($cmid, 'quiz');
+require_login($course, false, $cm);
 $attemptid = optional_param('attemptid', 0, PARAM_INT);
 $sessionid = optional_param('session', '', PARAM_ALPHANUMEXT);
 $quizobj = page::require_quiz($cmid);
@@ -47,19 +49,25 @@ $row = null;
 $error = null;
 try {
     foreach ($report->rows() as $r) {
-        if (($attemptid && (int) $r->attemptid === $attemptid)
-                || ($sessionid !== '' && in_array($sessionid, array_column($r->sessions, 'session_id'), true))) {
+        if (
+            ($attemptid && (int) $r->attemptid === $attemptid)
+                || ($sessionid !== '' && in_array($sessionid, array_column($r->sessions, 'session_id'), true))
+        ) {
             $row = $r;
             break;
         }
     }
     $incidents = $row ? $report->incidents($row->sessions) : [];
+    $events = $row ? $report->timeline($row->sessions) : [];
+    $snapshots = $row ? $report->snapshots($row->sessions) : [];
 } catch (moodle_exception $e) {
     $error = $e->getMessage();
     $incidents = [];
+    $events = [];
+    $snapshots = [];
 }
 
-// Intento sin sesiones de Qawana (o el servicio no respondió): se muestra igual para poder anular.
+// Attempt without Qawana sessions (or the service did not answer): still shown so it can be annulled.
 $attempt = $row->attempt ?? ($attemptid ? $DB->get_record('quiz_attempts', ['id' => $attemptid, 'quiz' => $quiz->id]) : null);
 if (!$row && !$attempt && !$error) {
     throw new moodle_exception('attemptnotfound', 'quizaccess_qawana', $reporturl);
@@ -67,27 +75,55 @@ if (!$row && !$attempt && !$error) {
 $userid = (int) ($attempt->userid ?? $row->userid ?? 0);
 $user = $row->user ?? \core_user::get_user($userid);
 
-$cards = [];
-foreach ($incidents as $i => $inc) {
-    $evurl = fn($id) => (new moodle_url('/mod/quiz/accessrule/qawana/evidence.php',
-        ['cmid' => $cmid, 'session' => $inc->session_id, 'id' => $id, 'attemptid' => $row->attemptid ?? 0]))->out(false);
-    $cards[] = [
-        'number' => $i + 1,
-        'name' => ui::incident_name($inc->type, $inc->details),
-        'level' => ui::severity_class($inc->severity),
-        'severity' => get_string('severity_' . (in_array($inc->severity, ['critical', 'high', 'medium']) ? $inc->severity : 'medium'),
-            'quizaccess_qawana') .
-            // Falta que la configuración del cuestionario pedía «sólo registrar» (sin interrumpir).
-            ((($inc->details->policy_action ?? null) === 'log') ? ' · ' . get_string('policy_loggedonly', 'quizaccess_qawana') : ''),
-        'description' => ui::incident_description($inc),
-        'time' => userdate($inc->occurred_at, get_string('strftimedatetimeaccurate', 'core_langconfig')),
-        'cameraurl' => $inc->camera ? $evurl($inc->camera) : null,
-        'screenurl' => $inc->screen ? $evurl($inc->screen) : null,
-        'noimage' => !$inc->camera && !$inc->screen,
-        'imagetext' => $inc->pending ? get_string('evidencepending', 'quizaccess_qawana')
-            : ($inc->missing ? get_string('evidencemissing', 'quizaccess_qawana') : get_string('evidencenone', 'quizaccess_qawana')),
+// Timeline like the one in the Qawana dashboard: every event in order, serious ones in
+// bold, with the camera and screen photo of each incident and the room photos.
+$timeline = [];
+$evlink = fn($session, $id) => (new moodle_url(
+    '/mod/quiz/accessrule/qawana/evidence.php',
+    ['cmid' => $cmid, 'session' => $session, 'id' => $id, 'attemptid' => $row->attemptid ?? 0]
+))->out(false);
+foreach ($events as $ev) {
+    $level = ui::event_level($ev->severity);
+    $photos = [];
+    if ($ev->camera) {
+        $photos[] = ['url' => $evlink($ev->session_id, $ev->camera), 'label' => get_string('timelinecamera', 'quizaccess_qawana')];
+    }
+    if ($ev->screen) {
+        $photos[] = ['url' => $evlink($ev->session_id, $ev->screen), 'label' => get_string('timelinescreen', 'quizaccess_qawana')];
+    }
+    if ($ev->type === 'environment_photos') {
+        foreach (['front', 'back', 'left', 'right'] as $side) {
+            $photos[] = [
+                'label' => get_string('space_' . $side, 'quizaccess_qawana'),
+                'url' => (new moodle_url(
+                    '/mod/quiz/accessrule/qawana/environment.php',
+                    ['cmid' => $cmid, 'session' => $ev->session_id, 'side' => $side]
+                ))->out(false),
+                'space' => true,
+            ];
+        }
+    }
+    $ctx = $ev->details->context ?? null;
+    $question = isset($ctx->question) ? get_string('incidentquestion', 'quizaccess_qawana', (int) $ctx->question)
+        . ((($ctx->app_focused ?? null) === false) ? ' · ' . get_string('timelinenotfocused', 'quizaccess_qawana') : '') : null;
+    $note = $ev->note ?? (($ev->type === 'incident_acknowledged' && !empty($ev->details->label)) ? s($ev->details->label) : null);
+    $timeline[] = [
+        'time' => userdate($ev->occurred_at, get_string('strftimetime24', 'core_langconfig')),
+        'fulltime' => userdate($ev->occurred_at, get_string('strftimedatetimeaccurate', 'core_langconfig')),
+        'name' => ui::event_name($ev),
+        'level' => $level,
+        'serious' => $level === 'serious',
+        'question' => $question,
+        'note' => $note,
+        'policy' => $ev->incident && (($ev->details->policy_action ?? null) === 'log')
+            ? get_string('policy_loggedonly', 'quizaccess_qawana') : null,
+        'photos' => $photos,
+        'hasphotos' => !empty($photos),
+        'pending' => $ev->incident && $ev->pending ? get_string('evidencepending', 'quizaccess_qawana') : null,
     ];
 }
+$serious = count(array_filter($events, fn($e) => $e->incident && ui::event_level($e->severity) === 'serious'));
+$minor = count(array_filter($events, fn($e) => $e->incident)) - $serious;
 
 $finished = $attempt && $attempt->state === quiz_attempt::FINISHED && empty($attempt->preview);
 $last = $attempt ? annulment::last((int) $attempt->id) : null;
@@ -120,7 +156,7 @@ foreach ($row->sessions ?? [] as $s) {
 }
 $risk = $row->risk ?? 0;
 
-// Configuración de la supervisión con la que se rindió el intento (classes/local/policy.php).
+// Proctoring configuration used for the attempt (classes/local/policy.php).
 $policyjson = $attempt ? $DB->get_field('quizaccess_qawana_check', 'policy', ['attemptid' => $attempt->id]) : null;
 $policyrows = [];
 if ($policyjson && is_array($eff = json_decode($policyjson, true))) {
@@ -129,8 +165,8 @@ if ($policyjson && is_array($eff = json_decode($policyjson, true))) {
     }
 }
 
-// Espacio del examen: el rostro y el documento se registran una vez por estudiante, pero el
-// espacio se fotografía en cada examen. Se muestran las fotos de la sesión de este intento.
+// Exam room: face and ID document are registered once per student, but the room is
+// photographed in every exam. The photos of this attempt's session are shown.
 $space = null;
 $hardware = null;
 $hardwareat = 0;
@@ -140,7 +176,7 @@ foreach ($row->sessions ?? [] as $s) {
     } catch (moodle_exception $e) {
         continue;
     }
-    // Equipo del intento: el de la sesión más reciente que lo tenga.
+    // Computer used for the attempt: the one from the most recent session that has it.
     if (!empty($rep->hardware) && (int) ($rep->created_at ?? 0) >= $hardwareat) {
         $hardware = $rep->hardware;
         $hardwareat = (int) ($rep->created_at ?? 0);
@@ -156,10 +192,38 @@ if ($space) {
     foreach (['front', 'back', 'left', 'right'] as $side) {
         $spacephotos[] = [
             'label' => get_string('space_' . $side, 'quizaccess_qawana'),
-            'url' => (new moodle_url('/mod/quiz/accessrule/qawana/environment.php',
-                ['cmid' => $cmid, 'session' => $space->session, 'side' => $side]))->out(false),
+            'url' => (new moodle_url(
+                '/mod/quiz/accessrule/qawana/environment.php',
+                ['cmid' => $cmid, 'session' => $space->session, 'side' => $side]
+            ))->out(false),
         ];
     }
+}
+
+// Answer backup: a capture of each question when it changes, on leaving and on submit.
+$backup = [];
+$backupcount = 0;
+foreach ($snapshots as $q => $list) {
+    $photos = [];
+    foreach ($list as $snap) {
+        $reason = in_array($snap->reason, ['answer', 'leave', 'submit'], true) ? $snap->reason : 'answer';
+        $caption = get_string('backupreason_' . $reason, 'quizaccess_qawana') . ' · '
+            . userdate($snap->time, get_string('strftimedatetimeaccurate', 'core_langconfig'));
+        $photos[] = [
+            'caption' => $caption,
+            'url' => $snap->evidence_id ? (new moodle_url('/mod/quiz/accessrule/qawana/evidence.php', [
+                'cmid' => $cmid,
+                'session' => $snap->session_id,
+                'id' => $snap->evidence_id,
+                'attemptid' => $row->attemptid ?? 0,
+            ]))->out(false) : null,
+        ];
+        $backupcount++;
+    }
+    $backup[] = [
+        'title' => $q ? get_string('backupquestion', 'quizaccess_qawana', $q) : get_string('backupnoquestion', 'quizaccess_qawana'),
+        'photos' => $photos,
+    ];
 }
 
 $data = [
@@ -177,17 +241,25 @@ $data = [
     'grade' => $finished ? ($held ? get_string('heldgrade', 'quizaccess_qawana', ui::grade($quiz, $earned))
         : ui::grade($quiz, $current)) : '-',
     'held' => $held !== null,
-    'heldtext' => $held ? get_string('heldstate', 'quizaccess_qawana',
-        userdate($held->timecreated, get_string('strftimedatetimeshort', 'core_langconfig'))) : null,
+    'heldtext' => $held ? get_string(
+        'heldstate',
+        'quizaccess_qawana',
+        userdate($held->timecreated, get_string('strftimedatetimeshort', 'core_langconfig'))
+    ) : null,
     'canrelease' => $canannul && $held,
     'evidencelabel' => ($attempt && ($stored || $uploaded))
         ? get_string('evidencestoredcount', 'quizaccess_qawana', (object) ['stored' => $stored, 'total' => max($stored, $uploaded)])
         : null,
     'risk' => $risk,
     'risklevel' => $risk >= 50 ? 'serious' : ($risk > 0 ? 'minor' : 'none'),
-    'count' => count($cards),
-    'cards' => $cards,
-    'hascards' => !empty($cards),
+    'timeline' => $timeline,
+    'hastimeline' => !empty($timeline),
+    'timelinestatus' => $serious ? 'serious' : ($minor ? 'minor' : 'none'),
+    'timelinestatustext' => get_string(
+        $serious ? 'timelineserious' : ($minor ? 'timelineminor' : 'timelinenone'),
+        'quizaccess_qawana'
+    ),
+    'count' => count($incidents),
     'reviewurl' => $finished ? (new moodle_url('/mod/quiz/review.php', ['attempt' => $attempt->id]))->out(false) : null,
     'annulled' => $active !== null,
     'annulledtext' => $active ? get_string('annulledstate', 'quizaccess_qawana', (object) [
@@ -212,6 +284,9 @@ $data = [
     'spacephotos' => $spacephotos,
     'spacetime' => $space ? userdate($space->at, get_string('strftimedatetimeshort', 'core_langconfig')) : null,
     'nospace' => empty($spacephotos) && !empty($row->sessions),
+    'backup' => $backup,
+    'hasbackup' => !empty($backup),
+    'backupcount' => $backupcount,
     'policyrows' => $policyrows,
     'haspolicy' => !empty($policyrows),
     'hardware' => quizaccess_qawana\local\hardware::rows($hardware),

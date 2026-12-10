@@ -17,16 +17,15 @@
 namespace quizaccess_qawana\task;
 
 /**
- * Tarea programada: renueva la licencia firmada antes de que venza.
+ * Scheduled task: renews the signed licence before it expires.
  *
  * @package    quizaccess_qawana
  * @copyright  2026 Exducere Online
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class refresh_license extends \core\task\scheduled_task {
-
     /**
-     * Nombre de la tarea.
+     * Task name.
      *
      * @return string
      */
@@ -35,14 +34,14 @@ class refresh_license extends \core\task\scheduled_task {
     }
 
     /**
-     * Ejecuta la tarea.
+     * Runs the task.
      */
     public function execute() {
         if (!get_config('quizaccess_qawana', 'siteid')) {
-            mtrace('Qawana: sitio no registrado, nada que hacer.');
+            mtrace('Qawana: site not registered, nothing to do.');
             return;
         }
         \quizaccess_qawana\local\license::refresh();
-        mtrace('Qawana: licencia renovada.');
+        mtrace('Qawana: licence renewed.');
     }
 }

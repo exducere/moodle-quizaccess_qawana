@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
- * Reporte de Qawana de un cuestionario: totales, filtros y una fila por intento supervisado.
+ * Qawana report for a quiz: totals, filters and one row per proctored attempt.
  *
  * @package    quizaccess_qawana
  * @copyright  2026 Exducere Online
@@ -29,6 +29,8 @@ use quizaccess_qawana\local\report;
 use quizaccess_qawana\local\ui;
 
 $cmid = required_param('cmid', PARAM_INT);
+[$course, $cm] = get_course_and_cm_from_cmid($cmid, 'quiz');
+require_login($course, false, $cm);
 $quizobj = page::require_quiz($cmid);
 $quiz = $quizobj->get_quiz();
 
@@ -66,7 +68,22 @@ $totals = report::totals($rows);
 $filtered = report::filter($rows, $filters);
 $canannul = has_capability('quizaccess/qawana:annulattempts', $quizobj->get_context());
 
-// Tipos presentes en el cuestionario, para el filtro.
+// Side recording (second camera): "Watch" and "Download" per attempt, depending on capabilities.
+$canviewrec = has_capability('quizaccess/qawana:viewrecordings', $quizobj->get_context());
+$candownloadrec = has_capability('quizaccess/qawana:downloadrecordings', $quizobj->get_context());
+$withrecording = [];
+if ($canviewrec || $candownloadrec) {
+    $withrecording = quizaccess_qawana\local\recordings::attempts_with_recording(
+        $rows,
+        $DB->get_field('quizaccess_qawana', 'policy', ['quizid' => $quiz->id]) ?: null
+    );
+}
+$recordingurl = fn(int $attemptid, string $action) => (new moodle_url(
+    '/mod/quiz/accessrule/qawana/recording.php',
+    ['cmid' => $cmid, 'attemptid' => $attemptid, 'action' => $action, 'sesskey' => sesskey()]
+))->out(false);
+
+// Incident types present in the quiz, for the filter.
 $typecounts = [];
 foreach ($rows as $r) {
     foreach ($r->types as $t => $n) {
@@ -86,8 +103,10 @@ foreach (array_slice($filtered, $pagenum * $perpage, $perpage) as $r) {
         $chips[] = ['name' => ui::incident_name($t), 'count' => $n > 1 ? $n : null];
     }
     $attempt = $r->attempt;
-    $grade = $attempt ? quizaccess_qawana\local\annulment::to_grade($quiz,
-        $attempt->sumgrades === null ? null : (float) $attempt->sumgrades) : null;
+    $grade = $attempt ? quizaccess_qawana\local\annulment::to_grade(
+        $quiz,
+        $attempt->sumgrades === null ? null : (float) $attempt->sumgrades
+    ) : null;
     $items[] = [
         'fullname' => $r->user ? fullname($r->user) : get_string('unknownuser', 'quizaccess_qawana', $r->userid),
         'email' => $r->user->email ?? '',
@@ -104,12 +123,19 @@ foreach (array_slice($filtered, $pagenum * $perpage, $perpage) as $r) {
         'held' => ($r->annul->action ?? '') === quizaccess_qawana\local\annulment::HOLD,
         'preview' => !empty($r->preview),
         'date' => userdate($r->time, get_string('strftimedatetimeshort', 'core_langconfig')),
-        'detailurl' => $attempt ? (new moodle_url('/mod/quiz/accessrule/qawana/attempt.php',
-            ['cmid' => $cmid, 'attemptid' => $attempt->id]))->out(false)
-            : (new moodle_url('/mod/quiz/accessrule/qawana/attempt.php',
-            ['cmid' => $cmid, 'session' => $r->sessions[0]->session_id]))->out(false),
+        'detailurl' => $attempt ? (new moodle_url(
+            '/mod/quiz/accessrule/qawana/attempt.php',
+            ['cmid' => $cmid, 'attemptid' => $attempt->id]
+        ))->out(false)
+            : (new moodle_url(
+                '/mod/quiz/accessrule/qawana/attempt.php',
+                ['cmid' => $cmid, 'session' => $r->sessions[0]->session_id]
+            ))->out(false),
         'reviewurl' => $attempt && $attempt->state === mod_quiz\quiz_attempt::FINISHED
             ? (new moodle_url('/mod/quiz/review.php', ['attempt' => $attempt->id]))->out(false) : null,
+        'recording' => $attempt && !empty($withrecording[$attempt->id]),
+        'recviewurl' => $attempt && $canviewrec ? $recordingurl((int) $attempt->id, 'view') : null,
+        'recdownloadurl' => $attempt && $candownloadrec ? $recordingurl((int) $attempt->id, 'download') : null,
     ];
 }
 
@@ -136,6 +162,7 @@ $data = [
     'hasrows' => !empty($items),
     'shown' => count($filtered),
     'canannul' => $canannul,
+    'showrecordings' => !empty($withrecording),
     'backurl' => (new moodle_url('/mod/quiz/view.php', ['id' => $cmid]))->out(false),
 ];
 

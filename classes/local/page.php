@@ -19,16 +19,15 @@ namespace quizaccess_qawana\local;
 use mod_quiz\quiz_settings;
 
 /**
- * Arranque común de las páginas del reporte: cuestionario, permisos y diseño.
+ * Common setup of the report pages: quiz, permissions and layout.
  *
  * @package    quizaccess_qawana
  * @copyright  2026 Exducere Online
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class page {
-
     /**
-     * Carga el cuestionario, exige sesión, el permiso y que Qawana esté activo en él.
+     * Loads the quiz and requires login, the capability and Qawana being enabled in it.
      *
      * @param int $cmid
      * @param string $capability
@@ -41,14 +40,17 @@ class page {
         require_login($quizobj->get_course(), false, $quizobj->get_cm());
         require_capability($capability, $quizobj->get_context());
         if (empty($quizobj->get_quiz()->qawanarequired)) {
-            throw new \moodle_exception('qawananotenabled', 'quizaccess_qawana',
-                new \moodle_url('/mod/quiz/view.php', ['id' => $cmid]));
+            throw new \moodle_exception(
+                'qawananotenabled',
+                'quizaccess_qawana',
+                new \moodle_url('/mod/quiz/view.php', ['id' => $cmid])
+            );
         }
         return $quizobj;
     }
 
     /**
-     * Prepara $PAGE dentro del cuestionario.
+     * Sets up $PAGE inside the quiz.
      *
      * @param quiz_settings $quizobj
      * @param \moodle_url $url
@@ -63,15 +65,17 @@ class page {
         $PAGE->set_title(format_string($quizobj->get_quiz_name()) . ' - ' . $title);
         $PAGE->set_heading(format_string($quizobj->get_course()->fullname));
         $PAGE->activityheader->set_description('');
-        $PAGE->navbar->add(get_string('reporttitle', 'quizaccess_qawana'),
-            new \moodle_url('/mod/quiz/accessrule/qawana/report.php', ['cmid' => $quizobj->get_cmid()]));
+        $PAGE->navbar->add(
+            get_string('reporttitle', 'quizaccess_qawana'),
+            new \moodle_url('/mod/quiz/accessrule/qawana/report.php', ['cmid' => $quizobj->get_cmid()])
+        );
     }
 
     /**
-     * Fecha «aaaa-mm-dd» del formulario de filtros → medianoche en la zona del usuario.
+     * "yyyy-mm-dd" date from the filter form -> midnight in the user's timezone.
      *
      * @param string $value
-     * @return int 0 si está vacía o no es válida
+     * @return int 0 if empty or invalid
      */
     public static function parse_date(string $value): int {
         if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $m) || !checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {

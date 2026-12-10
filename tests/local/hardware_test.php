@@ -17,7 +17,7 @@
 namespace quizaccess_qawana\local;
 
 /**
- * Pruebas del bloque «Equipo del estudiante» del detalle del intento.
+ * Tests for the "Student computer" block of the attempt detail.
  *
  * @package    quizaccess_qawana
  * @copyright  2026 Exducere Online
@@ -25,8 +25,7 @@ namespace quizaccess_qawana\local;
  * @covers     \quizaccess_qawana\local\hardware
  */
 final class hardware_test extends \advanced_testcase {
-
-    public function test_portatil_completo(): void {
+    public function test_full_laptop(): void {
         $h = json_decode('{"form_factor":"laptop","model":"Mac14,2","os":{"name":"macOS","version":"15.2","arch":"arm64"},
             "cpu":{"brand":"Apple M2","cores_logical":8},"ram_gb":16,
             "displays":[{"main":false,"width_px":1920,"height_px":1080},
@@ -40,7 +39,7 @@ final class hardware_test extends \advanced_testcase {
         $this->assertArrayHasKey(get_string('hw_displays', 'quizaccess_qawana'), $rows);
     }
 
-    public function test_escritorio_sin_bateria_ni_red(): void {
+    public function test_desktop_without_battery_or_network(): void {
         $rows = hardware::rows(json_decode('{"form_factor":"desktop","displays":[],"network":null,"battery_start_percent":90}'));
         $this->assertCount(1, $rows);
         $this->assertSame(get_string('hw_desktop', 'quizaccess_qawana'), $rows[0]['value']);

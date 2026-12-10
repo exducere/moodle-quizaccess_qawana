@@ -15,12 +15,11 @@
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
- * Punto de partida cuando el estudiante abrió primero la app (camino C).
+ * Entry point when the student opened the app first.
  *
- * La app busca la institución en el SaaS y abre esta página en el navegador
- * del sistema. Moodle pide su inicio de sesión habitual (la app nunca ve la
- * contraseña) y aquí se listan los cuestionarios con Qawana del estudiante,
- * cada uno con su botón "Open in Qawana".
+ * The app finds the institution through the service and opens this page in the system
+ * browser. Moodle asks for the usual login (the app never sees the password) and the
+ * student's Qawana quizzes are listed here, each with its "Open in Qawana" button.
  *
  * @package    quizaccess_qawana
  * @copyright  2026 Exducere Online
@@ -46,12 +45,14 @@ if ($courses) {
 }
 foreach ($courses as $course) {
     foreach (get_fast_modinfo($course)->get_instances_of('quiz') as $cm) {
-        if (!$cm->uservisible || empty($required[$cm->instance])
-                || !\quizaccess_qawana\local\launcher::can_launch(context_module::instance($cm->id), (int) $USER->id)) {
+        if (
+            !$cm->uservisible || empty($required[$cm->instance])
+                || !\quizaccess_qawana\local\launcher::can_launch(context_module::instance($cm->id), (int) $USER->id)
+        ) {
             continue;
         }
-        // Mismo criterio que Moodle (excepciones, reglas y condiciones): si no se puede rendir
-        // ahora, se dice por qué en lugar de ofrecer el botón.
+        // Same rules as Moodle (overrides, rules and conditions): if the quiz cannot be attempted
+        // now, the reason is shown instead of the button.
         $status = \quizaccess_qawana\local\access::status($cm, (int) $USER->id);
         $rows[] = [
             format_string($course->fullname),

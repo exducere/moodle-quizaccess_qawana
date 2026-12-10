@@ -19,28 +19,29 @@ namespace quizaccess_qawana\local;
 use mod_quiz\quiz_settings;
 
 /**
- * Datos del reporte de Qawana de un cuestionario.
+ * Data for the Qawana report of a quiz.
  *
- * El SaaS guarda las sesiones de examen sólo con el id de Moodle del
- * estudiante; aquí se cruzan con los usuarios y los intentos del cuestionario.
- * Una sesión se asocia a su intento por el attempt_id que manda la app; si no
- * lo trae (versiones viejas de la app), por el usuario y la hora.
+ * The service stores exam sessions only with the student's Moodle id; here they are
+ * joined with the users and attempts of the quiz.
+ * A session is linked to its attempt by the attempt_id sent by the app; if it is
+ * missing (old app versions), by user and time.
  *
  * @package    quizaccess_qawana
  * @copyright  2026 Exducere Online
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class report {
-
-    /** @var string[] Eventos que no son incidencias (mismo criterio que el panel de Qawana). */
+    /** @var string[] Events that are not incidents (same rules as the Qawana dashboard). */
     const BOOKKEEPING = ['biometric_enrollment', 'biometric_review', 'environment_photos', 'admin_review',
         'recording_started', 'attempt_submitted', 'incident_acknowledged', 'instructions_accepted',
-        'exam_info_confirmed', 'equipment_check', 'answers_synced'];
+        'exam_info_confirmed', 'equipment_check', 'answers_synced', 'glasses_declared',
+        // Backup capture of each question, also in exams without incidents.
+        'answer_snapshot'];
 
-    /** @var string[] Gravedades que cuentan como incidencia. */
+    /** @var string[] Severities that count as an incident. */
     const SEVERITIES = ['critical', 'high', 'medium'];
 
-    /** @var int Margen (s) al asociar una sesión a un intento por la hora. */
+    /** @var int Margin (s) when matching a session to an attempt by time. */
     const MATCH_MARGIN = 300;
 
     /** @var quiz_settings */
@@ -61,7 +62,7 @@ class report {
     }
 
     /**
-     * Cliente del SaaS (se crea al primer uso).
+     * Service client (created on first use).
      *
      * @return api_client
      */
@@ -70,7 +71,7 @@ class report {
     }
 
     /**
-     * ¿El evento es una incidencia?
+     * Is the event an incident?
      *
      * @param \stdClass $event
      * @return bool
@@ -81,7 +82,7 @@ class report {
     }
 
     /**
-     * Una fila por intento con sesión de Qawana (y una por sesión sin intento).
+     * One row per attempt with a Qawana session (and one per session without an attempt).
      *
      * @return \stdClass[] attemptid, attempt, user, sessions, incident_count, serious, minor, types,
      *     evidence_count, risk, time, annul
@@ -116,7 +117,7 @@ class report {
                     'evidence_count' => 0,
                     'time' => $attempt ? (int) $attempt->timestart : (int) ($s->first_event_at ?? $s->created_at),
                     'annul' => $attempt ? ($active[$attempt->id] ?? null) : null,
-                    // Vista previa de un docente: se muestra, pero no cuenta en totales ni se anula.
+                    // Teacher preview: shown, but not counted in totals and cannot be annulled.
                     'preview' => !empty($s->preview) || !empty($attempt->preview),
                 ];
             }
@@ -132,8 +133,13 @@ class report {
             }
         }
 
-        $users = $rows ? $DB->get_records_list('user', 'id', array_unique(array_column($rows, 'userid')), '',
-            'id, username, email, idnumber, ' . implode(', ', \core_user\fields::get_name_fields())) : [];
+        $users = $rows ? $DB->get_records_list(
+            'user',
+            'id',
+            array_unique(array_column($rows, 'userid')),
+            '',
+            'id, username, email, idnumber, ' . implode(', ', \core_user\fields::get_name_fields())
+        ) : [];
         foreach ($rows as $row) {
             $row->user = $users[$row->userid] ?? null;
             $row->risk = min(100, 15 * $row->serious + 5 * $row->minor);
@@ -143,10 +149,10 @@ class report {
     }
 
     /**
-     * El intento al que corresponde una sesión.
+     * The attempt a session belongs to.
      *
      * @param \stdClass $session
-     * @param \stdClass[] $attempts intentos del mismo usuario en este cuestionario
+     * @param \stdClass[] $attempts attempts of the same user in this quiz
      * @return \stdClass|null
      */
     public static function match_attempt(\stdClass $session, array $attempts): ?\stdClass {
@@ -176,7 +182,7 @@ class report {
     }
 
     /**
-     * Filtra y ordena las filas.
+     * Filters and sorts the rows.
      *
      * @param \stdClass[] $rows
      * @param array $f q, type, min, only, from, to, attempt, status ('', 'annulled', 'held', 'valid'), sort ('desc'|'asc')
@@ -187,8 +193,10 @@ class report {
         $rows = array_filter($rows, function ($r) use ($f, $q) {
             if ($q !== '') {
                 $u = $r->user;
-                $hay = $u ? \core_text::strtolower(fullname($u) . ' ' . $u->username . ' ' . $u->email . ' ' . $u->idnumber) : '';
-                if (strpos($hay, $q) === false) {
+                $haystack = $u ? \core_text::strtolower(
+                    fullname($u) . ' ' . $u->username . ' ' . $u->email . ' ' . $u->idnumber
+                ) : '';
+                if (strpos($haystack, $q) === false) {
                     return false;
                 }
             }
@@ -228,10 +236,10 @@ class report {
     }
 
     /**
-     * Totales del cuestionario (sin filtros).
+     * Quiz totals (without filters).
      *
      * @param \stdClass[] $rows
-     * @return array monitored, incidents, withincidents, annulled, held (sin vistas previas)
+     * @return array monitored, incidents, withincidents, annulled, held (excluding previews)
      */
     public static function totals(array $rows): array {
         $rows = array_filter($rows, fn($r) => empty($r->preview));
@@ -245,10 +253,10 @@ class report {
     }
 
     /**
-     * Reporte de una sesión (eventos y evidencia), con caché corta.
+     * Report of a session (events and evidence), with a short cache.
      *
      * @param string $sessionid
-     * @param bool $fresh pedirlo al SaaS aunque esté en caché
+     * @param bool $fresh request it from the service even if cached
      * @return \stdClass
      */
     public function session_report(string $sessionid, bool $fresh = false): \stdClass {
@@ -266,11 +274,11 @@ class report {
     }
 
     /**
-     * Incidencias de las sesiones de una fila, en orden, con su evidencia subida.
+     * Incidents of the sessions of a row, in order, with their uploaded evidence.
      *
      * @param \stdClass[] $sessions
-     * @return \stdClass[] session_id, type, severity, occurred_at, details, camera, screen (evidence_id o null),
-     *     missing (texto si la captura falló en el equipo)
+     * @return \stdClass[] session_id, type, severity, occurred_at, details, camera, screen (evidence_id or null),
+     *     missing (text if the capture failed on the computer)
      */
     public function incidents(array $sessions): array {
         $out = [];
@@ -312,6 +320,101 @@ class report {
             }
         }
         usort($out, fn($a, $b) => $a->occurred_at <=> $b->occurred_at);
+        return $out;
+    }
+
+    /**
+     * Timeline of the sessions of a row, as in the Qawana dashboard: every event in order
+     * (except the backup captures, which have their own section), each with its camera and
+     * screen photo if uploaded.
+     *
+     * @param \stdClass[] $sessions
+     * @return \stdClass[] session_id, type, severity, occurred_at, details, incident (bool), camera, screen,
+     *     pending, missing
+     */
+    public function timeline(array $sessions): array {
+        $out = [];
+        foreach ($sessions as $s) {
+            $rep = $this->session_report($s->session_id);
+            $uploaded = [];
+            foreach ($rep->evidence ?? [] as $ev) {
+                if (!empty($ev->uploaded)) {
+                    $uploaded[$ev->kind . ':' . $ev->sha256] = $ev->evidence_id;
+                }
+            }
+            foreach ($rep->events ?? [] as $e) {
+                if (($e->type ?? '') === 'answer_snapshot') {
+                    continue;
+                }
+                $camera = $screen = null;
+                $pending = false;
+                foreach ($e->details->evidence ?? [] as $ev) {
+                    $id = $uploaded[($ev->kind ?? '') . ':' . ($ev->sha256 ?? '')] ?? null;
+                    if ($id === null) {
+                        $pending = true;
+                    } else if (($ev->kind ?? '') === 'webcam_frame') {
+                        $camera = $id;
+                    } else if (($ev->kind ?? '') === 'screenshot') {
+                        $screen = $id;
+                    }
+                }
+                $out[] = (object) [
+                    'session_id' => $s->session_id,
+                    'type' => (string) ($e->type ?? ''),
+                    'severity' => (string) ($e->severity ?? ''),
+                    'occurred_at' => (int) ($e->occurred_at ?? 0),
+                    'details' => $e->details ?? new \stdClass(),
+                    'note' => isset($e->note) ? (string) $e->note : null,
+                    'incident' => self::is_incident($e),
+                    'camera' => $camera,
+                    'screen' => $screen,
+                    'pending' => $pending && !$camera && !$screen,
+                    'missing' => !empty($e->details->evidence_missing),
+                ];
+            }
+        }
+        usort($out, fn($a, $b) => $a->occurred_at <=> $b->occurred_at);
+        return $out;
+    }
+
+    /**
+     * Backup captures of each question (in case the student claims a different answer), grouped
+     * by question number and in order.
+     *
+     * @param \stdClass[] $sessions
+     * @return array [question => \stdClass[] session_id, evidence_id (or null if not uploaded yet), reason,
+     *     page, time (server time)]
+     */
+    public function snapshots(array $sessions): array {
+        $out = [];
+        foreach ($sessions as $s) {
+            $rep = $this->session_report($s->session_id);
+            $uploaded = [];
+            foreach ($rep->evidence ?? [] as $ev) {
+                if (!empty($ev->uploaded)) {
+                    $uploaded[$ev->kind . ':' . $ev->sha256] = $ev->evidence_id;
+                }
+            }
+            foreach ($rep->events ?? [] as $e) {
+                if (($e->type ?? '') !== 'answer_snapshot') {
+                    continue;
+                }
+                $d = $e->details ?? new \stdClass();
+                foreach ($d->evidence ?? [] as $ev) {
+                    $out[(int) ($d->question ?? 0)][] = (object) [
+                        'session_id' => $s->session_id,
+                        'evidence_id' => $uploaded[($ev->kind ?? '') . ':' . ($ev->sha256 ?? '')] ?? null,
+                        'reason' => (string) ($d->reason ?? ''),
+                        'page' => isset($d->page) ? (int) $d->page : null,
+                        'time' => (int) ($e->received_at ?? $e->occurred_at ?? 0),
+                    ];
+                }
+            }
+        }
+        ksort($out);
+        foreach ($out as &$list) {
+            usort($list, fn($a, $b) => $a->time <=> $b->time);
+        }
         return $out;
     }
 }

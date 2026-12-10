@@ -25,20 +25,19 @@ use core_privacy\local\request\userlist;
 use core_privacy\local\request\writer;
 
 /**
- * Privacidad: el id de usuario sale hacia Qawana, y se guardan lanzamientos
- * (quién abrió qué cuestionario en la app) durante unas horas.
+ * Privacy provider: data sent to the external Qawana service, launches kept for a few hours,
+ * attempt reviews, annulment history and evidence photos copied into Moodle.
  *
  * @package    quizaccess_qawana
  * @copyright  2026 Exducere Online
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class provider implements
-        \core_privacy\local\metadata\provider,
-        \core_privacy\local\request\core_userlist_provider,
-        \core_privacy\local\request\plugin\provider {
-
+    \core_privacy\local\metadata\provider,
+    \core_privacy\local\request\core_userlist_provider,
+    \core_privacy\local\request\plugin\provider {
     /**
-     * Describe los datos personales.
+     * Describes the personal data.
      *
      * @param collection $collection
      * @return collection
@@ -46,9 +45,22 @@ class provider implements
     public static function get_metadata(collection $collection): collection {
         $collection->add_external_location_link('qawana', [
             'userid' => 'privacy:metadata:qawana:userid',
+            'username' => 'privacy:metadata:qawana:username',
+            'email' => 'privacy:metadata:qawana:email',
             'quizid' => 'privacy:metadata:qawana:quizid',
+            'fullname' => 'privacy:metadata:qawana:fullname',
+            'attemptid' => 'privacy:metadata:qawana:attemptid',
+            'events' => 'privacy:metadata:qawana:events',
+            'evidence' => 'privacy:metadata:qawana:evidence',
+            'roomphotos' => 'privacy:metadata:qawana:roomphotos',
+            'biometrics' => 'privacy:metadata:qawana:biometrics',
             'hardware' => 'privacy:metadata:qawana:hardware',
         ], 'privacy:metadata:qawana');
+        $collection->add_external_location_link('qawana_recordings', [
+            'userid' => 'privacy:metadata:qawana_recordings:userid',
+            'attemptid' => 'privacy:metadata:qawana_recordings:attemptid',
+            'video' => 'privacy:metadata:qawana_recordings:video',
+        ], 'privacy:metadata:qawana_recordings');
         $collection->add_database_table('quizaccess_qawana_launch', [
             'userid' => 'privacy:metadata:launch:userid',
             'cmid' => 'privacy:metadata:launch:cmid',
@@ -74,7 +86,7 @@ class provider implements
     }
 
     /**
-     * Contextos (módulos de cuestionario) con lanzamientos del usuario.
+     * Contexts (quiz modules) with data of the user.
      *
      * @param int $userid
      * @return contextlist
@@ -104,7 +116,7 @@ class provider implements
     }
 
     /**
-     * Usuarios con lanzamientos en un contexto.
+     * Users with data in a context.
      *
      * @param userlist $userlist
      */
@@ -113,21 +125,33 @@ class provider implements
         if ($context->contextlevel != CONTEXT_MODULE) {
             return;
         }
-        $userlist->add_from_sql('userid',
-            'SELECT userid FROM {quizaccess_qawana_launch} WHERE cmid = :cmid', ['cmid' => $context->instanceid]);
+        $userlist->add_from_sql(
+            'userid',
+            'SELECT userid FROM {quizaccess_qawana_launch} WHERE cmid = :cmid',
+            ['cmid' => $context->instanceid]
+        );
         $quizid = self::quizid($context);
         if ($quizid) {
-            $userlist->add_from_sql('userid',
-                'SELECT userid FROM {quizaccess_qawana_annul} WHERE quizid = :quizid', ['quizid' => $quizid]);
-            $userlist->add_from_sql('actorid',
-                'SELECT actorid FROM {quizaccess_qawana_annul} WHERE quizid = :quizid AND actorid > 0', ['quizid' => $quizid]);
-            $userlist->add_from_sql('userid',
-                'SELECT userid FROM {quizaccess_qawana_check} WHERE quizid = :quizid', ['quizid' => $quizid]);
+            $userlist->add_from_sql(
+                'userid',
+                'SELECT userid FROM {quizaccess_qawana_annul} WHERE quizid = :quizid',
+                ['quizid' => $quizid]
+            );
+            $userlist->add_from_sql(
+                'actorid',
+                'SELECT actorid FROM {quizaccess_qawana_annul} WHERE quizid = :quizid AND actorid > 0',
+                ['quizid' => $quizid]
+            );
+            $userlist->add_from_sql(
+                'userid',
+                'SELECT userid FROM {quizaccess_qawana_check} WHERE quizid = :quizid',
+                ['quizid' => $quizid]
+            );
         }
     }
 
     /**
-     * Id del cuestionario de un contexto de módulo (o 0).
+     * Quiz id of a module context (or 0).
      *
      * @param \context $context
      * @return int
@@ -142,7 +166,7 @@ class provider implements
     }
 
     /**
-     * Exporta los lanzamientos del usuario.
+     * Exports the user's data.
      *
      * @param approved_contextlist $contextlist
      */
@@ -153,10 +177,17 @@ class provider implements
             if ($context->contextlevel != CONTEXT_MODULE) {
                 continue;
             }
-            $launches = $DB->get_records('quizaccess_qawana_launch',
-                ['userid' => $userid, 'cmid' => $context->instanceid], 'timecreated');
-            $annuls = $DB->get_records_select('quizaccess_qawana_annul', 'quizid = ? AND (userid = ? OR actorid = ?)',
-                [self::quizid($context), $userid, $userid], 'timecreated');
+            $launches = $DB->get_records(
+                'quizaccess_qawana_launch',
+                ['userid' => $userid, 'cmid' => $context->instanceid],
+                'timecreated'
+            );
+            $annuls = $DB->get_records_select(
+                'quizaccess_qawana_annul',
+                'quizid = ? AND (userid = ? OR actorid = ?)',
+                [self::quizid($context), $userid, $userid],
+                'timecreated'
+            );
             $checks = $DB->get_records('quizaccess_qawana_check', ['quizid' => self::quizid($context), 'userid' => $userid]);
             if (!$launches && !$annuls && !$checks) {
                 continue;
@@ -164,7 +195,10 @@ class provider implements
             foreach ($checks as $c) {
                 writer::with_context($context)->export_area_files(
                     [get_string('pluginname', 'quizaccess_qawana'), 'evidence', $c->attemptid],
-                    'quizaccess_qawana', 'evidence', $c->attemptid);
+                    'quizaccess_qawana',
+                    'evidence',
+                    $c->attemptid
+                );
             }
             $data = array_map(fn($l) => [
                 'sessionid' => $l->sessionid,
@@ -179,14 +213,19 @@ class provider implements
                 'timecreated' => transform::datetime($a->timecreated),
             ], array_values($annuls));
             writer::with_context($context)->export_data(
-                [get_string('pluginname', 'quizaccess_qawana')], (object) ['launches' => $data, 'annulments' => $history,
-                    'checks' => array_map(fn($c) => ['attemptid' => $c->attemptid, 'incidents' => $c->incidents,
-                        'decision' => $c->decision], array_values($checks))]);
+                [get_string('pluginname', 'quizaccess_qawana')],
+                (object) ['launches' => $data, 'annulments' => $history,
+                    'checks' => array_map(
+                        fn($c) => ['attemptid' => $c->attemptid, 'incidents' => $c->incidents,
+                        'decision' => $c->decision],
+                        array_values($checks)
+                    )]
+            );
         }
     }
 
     /**
-     * Borra todos los lanzamientos de un contexto.
+     * Deletes all data in a context.
      *
      * @param \context $context
      */
@@ -201,7 +240,7 @@ class provider implements
     }
 
     /**
-     * Borra las revisiones y las fotos copiadas de los intentos de unos usuarios en un cuestionario.
+     * Deletes the reviews and copied photos of some users' attempts in a quiz.
      *
      * @param \context $context
      * @param int[] $userids
@@ -223,7 +262,7 @@ class provider implements
     }
 
     /**
-     * Borra los lanzamientos del usuario en los contextos aprobados.
+     * Deletes the user's data in the approved contexts.
      *
      * @param approved_contextlist $contextlist
      */
@@ -240,7 +279,7 @@ class provider implements
     }
 
     /**
-     * Borra los lanzamientos de varios usuarios en un contexto.
+     * Deletes the data of several users in a context.
      *
      * @param approved_userlist $userlist
      */

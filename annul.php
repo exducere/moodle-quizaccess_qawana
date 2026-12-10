@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
- * Anula un intento, reversa su anulación o publica su nota retenida (formularios del detalle del intento).
+ * Annuls an attempt, reverts its annulment or releases its held grade (forms of the attempt detail).
  *
  * @package    quizaccess_qawana
  * @copyright  2026 Exducere Online
@@ -29,11 +29,13 @@ use quizaccess_qawana\local\annulment;
 use quizaccess_qawana\local\page;
 
 $cmid = required_param('cmid', PARAM_INT);
+[$course, $cm] = get_course_and_cm_from_cmid($cmid, 'quiz');
+require_login($course, false, $cm);
 $attemptid = required_param('attemptid', PARAM_INT);
 $op = required_param('op', PARAM_ALPHA);
 $quizobj = page::require_quiz($cmid, 'quizaccess/qawana:annulattempts');
 require_sesskey();
-if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+if (!data_submitted()) {
     throw new moodle_exception('invalidrequest');
 }
 

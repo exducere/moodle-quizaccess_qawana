@@ -15,15 +15,18 @@
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
- * Canje desde la app Qawana: token de entrada → token de servicio web.
+ * Exchange from the Qawana app: entry token -> web service token.
  *
- * La app envía por POST el token "moodle_entry" (60 s, un solo uso) que le
- * dio el SaaS. Se verifica sin conexión y sólo vale para un lanzamiento que
- * este Moodle creó cuando el propio estudiante pulsó "Open in Qawana"
- * (launcher::verify_entry). A cambio se entrega un token del servicio
- * quizaccess_qawana_app, restringido al curso del cuestionario y que vence con
- * el lanzamiento. Con él la app dibuja las preguntas por la API de Moodle.
- * Ver docs/diseno-inicio-examen.md.
+ * Security model. This endpoint runs without a Moodle session (NO_MOODLE_COOKIES):
+ *  - The app POSTs the "moodle_entry" token it received from the Qawana service. The
+ *    token is signed with Ed25519 and verified offline against the public keys stored
+ *    when the site was registered; it lives 60 seconds.
+ *  - Its jti is stored in quizaccess_qawana_jti, so each token is accepted once.
+ *  - It is only valid for a launch that this site created when the student
+ *    clicked "Open in Qawana" while logged in (launcher::verify_entry).
+ * In exchange the app receives a token for the quizaccess_qawana_app web service,
+ * restricted to the quiz course and expiring with the launch. With it the app renders
+ * the questions through the standard Moodle web service API.
  *
  * @package    quizaccess_qawana
  * @copyright  2026 Exducere Online
@@ -40,7 +43,7 @@ use quizaccess_qawana\local\launcher;
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 
-if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+if (!data_submitted()) {
     http_response_code(405);
     echo json_encode(['error' => 'method_not_allowed']);
     exit;

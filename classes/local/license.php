@@ -17,23 +17,22 @@
 namespace quizaccess_qawana\local;
 
 /**
- * Verificación de la licencia firmada (Ed25519) emitida por el SaaS.
+ * Verification of the signed licence (Ed25519) issued by the service.
  *
- * Formato y verificación: ver token.php y crates/qawana-license.
- * La licencia se guarda en la configuración y se verifica sin conexión, así un
- * corte del SaaS no bloquea exámenes mientras la licencia siga vigente.
+ * Format and verification: see token.php.
+ * The licence is stored in the configuration and verified offline, so an outage of the
+ * service does not block exams while the licence is still valid.
  *
  * @package    quizaccess_qawana
  * @copyright  2026 Exducere Online
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class license {
-
-    /** Estados que permiten iniciar exámenes. */
+    /** Statuses that allow starting exams. */
     const ALLOWED_STATUSES = ['trial', 'active', 'past_due'];
 
     /**
-     * Descarga una licencia nueva y la guarda.
+     * Downloads a new licence and stores it.
      */
     public static function refresh(): void {
         $token = (new api_client())->fetch_license_token();
@@ -44,7 +43,7 @@ class license {
     }
 
     /**
-     * ¿La licencia guardada es válida y permite exámenes en este sitio?
+     * Is the stored licence valid and does it allow exams on this site?
      *
      * @return bool
      */
@@ -57,11 +56,11 @@ class license {
     }
 
     /**
-     * Verifica firma, tipo y vigencia de un token de licencia.
+     * Verifies signature, type and validity of a licence token.
      *
      * @param string $token
      * @param int|null $now
-     * @return \stdClass|null Claims, o null si no es válido.
+     * @return \stdClass|null Claims, or null if invalid.
      */
     public static function verify(string $token, ?int $now = null): ?\stdClass {
         return token::verify($token, 'license', $now);
