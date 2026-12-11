@@ -35,11 +35,13 @@ class license {
      * Downloads a new licence and stores it.
      */
     public static function refresh(): void {
-        $token = (new api_client())->fetch_license_token();
+        $response = (new api_client())->fetch_license();
+        $token = (string) ($response->license_token ?? '');
         if (self::verify($token) === null) {
             throw new \moodle_exception('licenseinvalid', 'quizaccess_qawana');
         }
         set_config('licensetoken', $token, 'quizaccess_qawana');
+        service_status::save($response);
     }
 
     /**

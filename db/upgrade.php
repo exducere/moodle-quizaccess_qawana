@@ -117,5 +117,12 @@ function xmldb_quizaccess_qawana_upgrade($oldversion) {
         \quizaccess_qawana\local\recordings::ensure_reviewer_role();
         upgrade_plugin_savepoint(true, 2026121006, 'quizaccess', 'qawana');
     }
+    if ($oldversion < 2026121101) {
+        // 0.9.2: the API URL comes prefilled; sites that never set it get the default.
+        if ((string) get_config('quizaccess_qawana', 'apiurl') === '') {
+            set_config('apiurl', \quizaccess_qawana\local\service_status::DEFAULT_API_URL, 'quizaccess_qawana');
+        }
+        upgrade_plugin_savepoint(true, 2026121101, 'quizaccess', 'qawana');
+    }
     return true;
 }

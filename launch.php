@@ -77,7 +77,21 @@ if (!$status['canstart']) {
         'btn btn-primary qawana-btn'
     );
 } else {
-    $launch = launcher::create($cm, (int) $USER->id);
+    try {
+        $launch = launcher::create($cm, (int) $USER->id);
+    } catch (moodle_exception $e) {
+        // Free trial limit or licence no longer active (e.g. the trial ended): a clear message
+        // instead of an error page.
+        if (!in_array($e->errorcode, ['trialexamlimit', 'licenseinactive'], true)) {
+            throw $e;
+        }
+        $launch = null;
+        $data['blocked'] = true;
+        $data['reasons'] = [['text' => $e->getMessage()]];
+        $data['backurl'] = (new moodle_url('/mod/quiz/view.php', ['id' => $cmid]))->out(false);
+    }
+}
+if (!empty($launch)) {
     $data['code'] = $launch->code;
     $data['expires'] = userdate((int) $launch->code_expires_at, get_string('strftimetime', 'langconfig'));
     $data['launchurl'] = $launch->launch_url;

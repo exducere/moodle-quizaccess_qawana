@@ -55,9 +55,10 @@ Inside Moodle the plugin adds:
    *Site administration > Notifications*.
 2. Enable web services and the REST protocol (*Site administration > Server > Web services >
    Overview*), and allow `webservice/rest:use` for the *Authenticated user* role.
-3. Go to *Site administration > Plugins > Activity modules > Quiz > Qawana proctoring*, enter
-   the Qawana service URL and paste the registration code. The site is linked and the first
-   licence is downloaded.
+3. Go to *Site administration > Plugins > Activity modules > Quiz > Qawana proctoring* and
+   paste the registration code (the Qawana service URL comes prefilled). The site is linked and
+   the first licence is downloaded. Until it is linked, the settings page shows the steps and
+   quizzes cannot require Qawana.
 4. In a quiz, open *Qawana proctoring* and enable *Require the Qawana desktop app*.
 
 Students download the app from https://download.qawana.app/ (the URL can be changed in the

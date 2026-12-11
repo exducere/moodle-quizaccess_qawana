@@ -37,8 +37,13 @@ function quizaccess_qawana_register_site(): void {
         $client = new \quizaccess_qawana\local\api_client();
         $client->register_site($code);
         \quizaccess_qawana\local\license::refresh();
+        unset_config('lastregistrationerror', 'quizaccess_qawana');
+        \core\notification::success(get_string('registrationok', 'quizaccess_qawana'));
     } catch (\moodle_exception $e) {
-        debugging('Qawana: could not register the site: ' . $e->getMessage(), DEBUG_NORMAL);
+        // Shown on the settings page (before 0.9.2 it only went to debugging()).
+        set_config('lastregistrationerror', $e->getMessage(), 'quizaccess_qawana');
+        \core\notification::error(get_string('registrationfailed', 'quizaccess_qawana', $e->getMessage()));
+        debugging('Qawana: could not register the site: ' . $e->getMessage(), DEBUG_DEVELOPER);
     } finally {
         set_config('registrationcode', '', 'quizaccess_qawana');
     }

@@ -48,7 +48,7 @@ class api_client {
             'registration_code' => $code,
             'site_url' => $CFG->wwwroot,
             'moodle_release' => $CFG->release,
-            'plugin_version' => (string) get_config('quizaccess_qawana', 'version'),
+            'plugin_version' => service_status::plugin_release(),
         ], false);
         set_config('siteid', $site->site_id, 'quizaccess_qawana');
         set_config('sitesecret', $site->site_secret, 'quizaccess_qawana');
@@ -63,7 +63,16 @@ class api_client {
      * @return string Licence token.
      */
     public function fetch_license_token(): string {
-        return $this->request('GET', '/v1/sites/me/license')->license_token;
+        return $this->fetch_license()->license_token;
+    }
+
+    /**
+     * Requests the site's current licence, with the plugin and free trial data sent next to it.
+     *
+     * @return \stdClass license_token, plugin (or null), trial (or null)
+     */
+    public function fetch_license(): \stdClass {
+        return $this->request('GET', '/v1/sites/me/license');
     }
 
     /**
@@ -243,6 +252,21 @@ class api_client {
     }
 
     /**
+     * Language string of a service error the user can act on (free trial limits, licence not active).
+     *
+     * @param string $title Error code sent by the service (problem "title").
+     * @return string|null String identifier, or null for any other error.
+     */
+    public static function known_error(string $title): ?string {
+        $known = [
+            'trial_exam_limit' => 'trialexamlimit',
+            'trial_site_limit' => 'trialsitelimit',
+            'license_inactive' => 'licenseinactive',
+        ];
+        return $known[$title] ?? null;
+    }
+
+    /**
      * JSON request to the service.
      *
      * @param string $method
@@ -255,6 +279,11 @@ class api_client {
         [$status, $raw, $errno] = $this->send($method, $path, $body, $auth);
         $data = json_decode((string) $raw);
         if ($errno || $status < 200 || $status >= 300 || !is_object($data)) {
+            // Errors the user can act on get their own message.
+            $known = self::known_error(is_object($data) && isset($data->title) && is_string($data->title) ? $data->title : '');
+            if ($known !== null) {
+                throw new \moodle_exception($known, 'quizaccess_qawana');
+            }
             $detail = is_object($data) && isset($data->detail) ? $data->detail : ('HTTP ' . $status);
             throw new \moodle_exception('apierror', 'quizaccess_qawana', '', s($detail));
         }
@@ -276,6 +305,9 @@ class api_client {
         require_once($CFG->libdir . '/filelib.php');
 
         $headers = ['Accept: application/json', 'Content-Type: application/json'];
+        // Since 0.9.2: the dashboard knows which plugin and Moodle versions each site runs.
+        $headers[] = 'X-Qawana-Plugin-Version: ' . service_status::plugin_release();
+        $headers[] = 'X-Moodle-Release: ' . preg_replace('/[^\x20-\x7e]/', '', (string) $CFG->release);
         if ($auth) {
             $siteid = (string) get_config('quizaccess_qawana', 'siteid');
             $secret = (string) get_config('quizaccess_qawana', 'sitesecret');

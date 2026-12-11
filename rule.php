@@ -68,6 +68,13 @@ class quizaccess_qawana extends access_rule_base {
             '',
             html_writer::div(get_string('qawanaheader_intro', 'quizaccess_qawana'), 'text-muted')
         ));
+        // Not linked, free trial ended or licence inactive: say it here, where the teacher decides.
+        $notices = \quizaccess_qawana\local\service_status::render_notices(
+            has_capability('moodle/site:config', context_system::instance())
+        );
+        if ($notices !== '') {
+            $add($mform->createElement('static', 'qawananotices', '', $notices));
+        }
 
         $add($mform->createElement('selectyesno', 'qawanarequired', get_string('qawanarequired', 'quizaccess_qawana')));
         $mform->addHelpButton('qawanarequired', 'qawanarequired', 'quizaccess_qawana');
@@ -108,6 +115,29 @@ class quizaccess_qawana extends access_rule_base {
         if ($instance && $DB->get_field('quizaccess_qawana', 'required', ['quizid' => $instance])) {
             $mform->setExpanded('qawanaheader', true);
         }
+    }
+
+    /**
+     * A quiz cannot start requiring Qawana while this site is not linked: students would only
+     * find a blocked quiz. Quizzes that already required it keep their setting.
+     *
+     * @param array $errors
+     * @param array $data
+     * @param array $files
+     * @param mod_quiz_mod_form $quizform
+     * @return array
+     */
+    public static function validate_settings_form_fields(array $errors, array $data, $files, mod_quiz_mod_form $quizform) {
+        global $DB;
+        if (empty($data['qawanarequired']) || \quizaccess_qawana\local\service_status::linked()) {
+            return $errors;
+        }
+        $instance = $quizform->get_instance();
+        if ($instance && $DB->get_field('quizaccess_qawana', 'required', ['quizid' => $instance])) {
+            return $errors;
+        }
+        $errors['qawanarequired'] = get_string('error_notlinked', 'quizaccess_qawana');
+        return $errors;
     }
 
     /**
@@ -383,6 +413,12 @@ class quizaccess_qawana extends access_rule_base {
         );
 
         $body = '';
+        if ($staff) {
+            // Not linked, free trial ended or licence inactive.
+            $body .= \quizaccess_qawana\local\service_status::render_notices(
+                has_capability('moodle/site:config', context_system::instance())
+            );
+        }
         if ($staff || $preview) {
             // Students already see "taken in the app" in the access message; this is only for teachers.
             $body .= html_writer::div(get_string('quizpanel_app', 'quizaccess_qawana'), 'qawana-quizpanel-text');

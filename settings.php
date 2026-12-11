@@ -35,7 +35,7 @@ if ($hassiteconfig) {
         'quizaccess_qawana/apiurl',
         get_string('apiurl', 'quizaccess_qawana'),
         get_string('apiurl_desc', 'quizaccess_qawana'),
-        '',
+        \quizaccess_qawana\local\service_status::DEFAULT_API_URL,
         PARAM_URL
     ));
 
@@ -48,10 +48,35 @@ if ($hassiteconfig) {
     $code->set_updatedcallback('quizaccess_qawana_register_site');
     $settings->add($code);
 
-    $siteid = get_config('quizaccess_qawana', 'siteid');
-    $status = $siteid
-        ? get_string('registeredas', 'quizaccess_qawana', s($siteid))
-        : get_string('notregistered', 'quizaccess_qawana');
+    $status = '';
+    if ($ADMIN->fulltree) {
+        // Status of the link, with the steps to link it, the last error and the service notices.
+        $service = \quizaccess_qawana\local\service_status::class;
+        $siteid = (string) get_config('quizaccess_qawana', 'siteid');
+        if ($siteid !== '') {
+            $status = get_string('registeredas', 'quizaccess_qawana', s($siteid));
+            $end = $service::trial_ends_at();
+            if ($end !== null && !$service::trial_expired()) {
+                $trial = $service::info()->trial;
+                $status .= '<br>' . get_string('trialstatus', 'quizaccess_qawana', (object) [
+                    'date' => userdate($end, get_string('strftimedate', 'langconfig')),
+                    'used' => (int) ($trial->exams_used ?? 0),
+                    'max' => (int) ($trial->max_exams_per_site ?? 0),
+                ]);
+            }
+            $status .= $service::render_notices(true);
+        } else {
+            $status = html_writer::div(get_string('notregistered', 'quizaccess_qawana'), 'font-weight-bold fw-bold') .
+                get_string('linksteps', 'quizaccess_qawana', (object) [
+                    'signup' => $service::dashboard_url('/registrarse'),
+                    'platforms' => $service::dashboard_url('/plataformas'),
+                ]);
+        }
+        $error = (string) get_config('quizaccess_qawana', 'lastregistrationerror');
+        if ($error !== '' && $siteid === '') {
+            $status .= html_writer::div(get_string('registrationfailed', 'quizaccess_qawana', s($error)), 'alert alert-danger');
+        }
+    }
     $settings->add(new admin_setting_description(
         'quizaccess_qawana/status',
         get_string('registrationstatus', 'quizaccess_qawana'),

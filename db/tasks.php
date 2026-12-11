@@ -28,7 +28,7 @@ $tasks = [
     [
         'classname' => '\quizaccess_qawana\task\refresh_license',
         'minute' => 'R',
-        'hour' => '*/6',
+        'hour' => '*',
         'day' => '*',
         'month' => '*',
         'dayofweek' => '*',
