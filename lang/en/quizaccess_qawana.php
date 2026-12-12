@@ -262,6 +262,7 @@ $string['launchtitle'] = 'Start your exam in Qawana';
 $string['licenseinactive'] = 'Your institution\'s Qawana licence is not active. Please contact your administrator.';
 $string['licenseinvalid'] = 'The Qawana licence could not be verified.';
 $string['linksteps'] = '<ol class="mt-2 mb-0"><li>Create your institution\'s account in the <a href="{$a->signup}" target="_blank" rel="noopener">Qawana dashboard</a> (10-day free trial, no card needed).</li><li>In <a href="{$a->platforms}" target="_blank" rel="noopener">Moodle platforms</a>, generate an integration code.</li><li>Paste it in <b>Registration code</b> on this page and save.</li></ol>';
+$string['messageprovider:supportreply'] = 'Replies from Qawana support to problems reported from the Qawana app';
 $string['noattempt'] = 'No Moodle attempt';
 $string['nodownloadurl'] = 'Ask your institution for the Qawana installer.';
 $string['noincidents'] = 'Qawana recorded no incidents in this attempt.';
@@ -439,6 +440,7 @@ $string['privacy:metadata:qawana:fullname'] = 'The first and last name of the us
 $string['privacy:metadata:qawana:hardware'] = 'Technical details of the computer used for the exam (processor, memory, displays, computer type, internet speed and battery at start), for analytics. No serial number, MAC address or device name is sent.';
 $string['privacy:metadata:qawana:quizid'] = 'The ID of the quiz being attempted.';
 $string['privacy:metadata:qawana:roomphotos'] = 'Photos of the room where the exam is taken (front, back, left and right), taken at the start of each exam when the quiz asks for them.';
+$string['privacy:metadata:qawana:supportreports'] = 'When the student reports a problem from the Qawana app: the text they write, their full name, the screen and exam they were on and, before the exam, a screenshot with the camera and photos covered.';
 $string['privacy:metadata:qawana:userid'] = 'The ID of the user attempting the quiz.';
 $string['privacy:metadata:qawana:username'] = 'The username of the user attempting the quiz, so the institution\'s administrators can find their reports in the Qawana dashboard. Not sent if the administrator turns off "Send username and email".';
 $string['privacy:metadata:qawana_recordings'] = 'When the quiz asks for a second camera, the student\'s phone records the exam from the side and the video is stored by the Qawana recordings service.';
@@ -519,9 +521,18 @@ $string['step3pending'] = 'Once you have the code, you can open Qawana from here
 $string['step3text'] = 'Press Open Qawana. If your browser asks, allow it to open the app.';
 $string['step3title'] = 'Run Qawana';
 $string['studentinfo'] = 'Student information';
+$string['supportreplybody'] = 'Qawana support replied to your report {$a->number}:
+
+{$a->reply}
+
+If you need to add something, report it again from the Qawana app.';
+$string['supportreplyclosed'] = 'Qawana support closed your report {$a->number}. If the problem continues, report it again from the Qawana app.';
+$string['supportreplyresolved'] = 'Qawana support marked your report {$a->number} as solved. If the problem continues, report it again from the Qawana app.';
+$string['supportreplysubject'] = 'Qawana support: report {$a->number}';
 $string['taskcleanuplaunches'] = 'Clean up expired Qawana launches';
 $string['taskprocessattempts'] = 'Check attempts with Qawana (release or hold grades and copy evidence photos)';
 $string['taskrefreshlicense'] = 'Refresh Qawana licence';
+$string['tasksupportreplies'] = 'Deliver Qawana support replies to students';
 $string['tasksyncdirectory'] = 'Send missing student and quiz names to Qawana';
 $string['timeline'] = 'Timeline';
 $string['timelinecamera'] = 'Camera';

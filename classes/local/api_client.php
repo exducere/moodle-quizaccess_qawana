@@ -252,6 +252,25 @@ class api_client {
     }
 
     /**
+     * Qawana support replies waiting to be delivered to students of this site.
+     *
+     * @return \stdClass[] id, moodle_user_id, numero, respuesta, estado, lang
+     */
+    public function get_support_notices(): array {
+        return array_values((array) ($this->request('GET', '/v1/sites/me/support-notices')->notices ?? []));
+    }
+
+    /**
+     * Confirms which support replies were delivered.
+     *
+     * @param int[] $ids
+     * @return \stdClass delivered
+     */
+    public function ack_support_notices(array $ids): \stdClass {
+        return $this->request('POST', '/v1/sites/me/support-notices/ack', ['ids' => array_values($ids)]);
+    }
+
+    /**
      * Language string of a service error the user can act on (free trial limits, licence not active).
      *
      * @param string $title Error code sent by the service (problem "title").

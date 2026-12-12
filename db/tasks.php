@@ -59,4 +59,13 @@ $tasks = [
         'month' => '*',
         'dayofweek' => '*',
     ],
+    [
+        // Replies from Qawana support to students who reported a problem from the app.
+        'classname' => '\\quizaccess_qawana\\task\\deliver_support_replies',
+        'minute' => '*/5',
+        'hour' => '*',
+        'day' => '*',
+        'month' => '*',
+        'dayofweek' => '*',
+    ],
 ];
