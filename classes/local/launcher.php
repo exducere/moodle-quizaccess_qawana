@@ -208,13 +208,12 @@ class launcher {
         if (!empty($launch->wstokenid)) {
             $DB->delete_records('external_tokens', ['id' => $launch->wstokenid]);
         }
-        $token = \core_external\util::generate_token(
+        $token = compat::generate_token(
             EXTERNAL_TOKEN_PERMANENT,
             $service,
             (int) $user->id,
             $context,
             (int) $launch->timeexpires,
-            '',
             'Qawana'
         );
         $tokenid = $DB->get_field('external_tokens', 'id', ['token' => $token], MUST_EXIST);

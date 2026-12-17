@@ -16,6 +16,11 @@
 
 namespace quizaccess_qawana\local;
 
+defined('MOODLE_INTERNAL') || die();
+
+// Moodle 4.1: declares the 4.2+ class names used below.
+\quizaccess_qawana\local\compat::aliases();
+
 /**
  * The plugin decides like Moodle does: overrides and access rules.
  *
@@ -39,7 +44,7 @@ final class access_test extends \advanced_testcase {
         $cat = $qgen->create_question_category(['contextid' => \context_module::instance($quiz->cmid)->id]);
         $q = $qgen->create_question('truefalse', null, ['category' => $cat->id]);
         quiz_add_quiz_question($q->id, $quiz);
-        \mod_quiz\quiz_settings::create($quiz->id)->get_grade_calculator()->recompute_quiz_sumgrades();
+        \quizaccess_qawana\local\compat::recompute_quiz_sumgrades(\mod_quiz\quiz_settings::create($quiz->id));
         $DB->insert_record('quizaccess_qawana', (object) ['quizid' => $quiz->id, 'required' => 1, 'incidentpolicy' => 1]);
         return get_coursemodule_from_instance('quiz', $quiz->id);
     }
@@ -94,7 +99,14 @@ final class access_test extends \advanced_testcase {
         $cm = $this->quiz($course, ['attempts' => 1]);
         $quizobj = \mod_quiz\quiz_settings::create((int) $cm->instance, (int) $student->id);
         $attempt = quiz_prepare_and_start_new_attempt($quizobj, 1, null);
-        \mod_quiz\quiz_attempt::create($attempt->id)->process_finish(time(), false);
+        $attemptobj = \mod_quiz\quiz_attempt::create($attempt->id);
+        if (method_exists($attemptobj, 'process_submit')) {
+            // Moodle 5.0+: submit, then grade.
+            $attemptobj->process_submit(time(), false);
+            $attemptobj->process_grade_submission(time());
+        } else {
+            $attemptobj->process_finish(time(), false);
+        }
         $s = access::status($cm, (int) $student->id);
         $this->assertFalse($s['canstart']);
         $this->assertSame(1, $s['attemptsused']);

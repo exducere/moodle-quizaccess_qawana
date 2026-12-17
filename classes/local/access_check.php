@@ -19,6 +19,11 @@ namespace quizaccess_qawana\local;
 use mod_quiz\access_manager;
 use mod_quiz\quiz_settings;
 
+defined('MOODLE_INTERNAL') || die();
+
+// Moodle 4.1: declares the 4.2+ class names used below.
+\quizaccess_qawana\local\compat::aliases();
+
 /**
  * Moodle's access rule manager, with every rule of the quiz
  * (dates with overrides, attempts, password, network, delay between attempts...)

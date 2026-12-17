@@ -21,6 +21,9 @@ use mod_quiz\quiz_settings;
 
 defined('MOODLE_INTERNAL') || die();
 
+// Moodle 4.1: declares the 4.2+ class names used below.
+\quizaccess_qawana\local\compat::aliases();
+
 require_once($CFG->dirroot . '/mod/quiz/locallib.php');
 
 /**
@@ -105,8 +108,7 @@ class access {
             }
             $reasons = array_merge($reasons, $manager->prevent_access());
             if ($manager->sebactive) {
-                $seb = new \quizaccess_seb\seb_access_manager($quizobj);
-                if (!$seb->can_bypass_seb()) {
+                if (!compat::seb_can_bypass($quizobj)) {
                     $reasons[] = get_string('sebincompatible', 'quizaccess_qawana');
                 }
             }

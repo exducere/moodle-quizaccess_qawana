@@ -19,6 +19,11 @@ namespace quizaccess_qawana\local;
 use mod_quiz\quiz_attempt;
 use mod_quiz\quiz_settings;
 
+defined('MOODLE_INTERNAL') || die();
+
+// Moodle 4.1: declares the 4.2+ class names used below.
+\quizaccess_qawana\local\compat::aliases();
+
 /**
  * Tests for annulling attempts and reverting annulments.
  *
@@ -50,7 +55,7 @@ final class annulment_test extends \advanced_testcase {
             quiz_add_quiz_question($qgen->create_question('truefalse', null, ['category' => $cat->id])->id, $quiz, 0, 1);
         }
         $quizobj = quiz_settings::create($quiz->id);
-        $quizobj->get_grade_calculator()->recompute_quiz_sumgrades();
+        \quizaccess_qawana\local\compat::recompute_quiz_sumgrades($quizobj);
         $quizobj = quiz_settings::create($quiz->id);
 
         $now = time();
@@ -173,7 +178,7 @@ final class annulment_test extends \advanced_testcase {
         annulment::annul($quizobj, $attempt, 0, 'Valid reason');
 
         // Moodle's "Regrade" adds up the questions again; the regrade event re-applies the annulment.
-        $quizobj->get_grade_calculator()->recompute_all_attempt_sumgrades();
+        \quizaccess_qawana\local\compat::recompute_all_attempt_sumgrades($quizobj);
         $this->assertEqualsWithDelta(3.0, (float) $this->attempt($attempt->id)->sumgrades, 0.00001);
         \mod_quiz\event\attempt_regraded::create(['context' => $quizobj->get_context(), 'objectid' => $attempt->id,
             'relateduserid' => $student->id, 'other' => ['quizid' => $quizobj->get_quizid()]])->trigger();

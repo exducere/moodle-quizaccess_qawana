@@ -18,6 +18,11 @@ namespace quizaccess_qawana\local;
 
 use mod_quiz\quiz_settings;
 
+defined('MOODLE_INTERNAL') || die();
+
+// Moodle 4.1: declares the 4.2+ class names used below.
+\quizaccess_qawana\local\compat::aliases();
+
 /**
  * Common setup of the report pages: quiz, permissions and layout.
  *
@@ -36,7 +41,9 @@ class page {
     public static function require_quiz(int $cmid, string $capability = 'quizaccess/qawana:viewreports'): quiz_settings {
         global $CFG;
         require_once($CFG->dirroot . '/mod/quiz/locallib.php');
-        $quizobj = quiz_settings::create_for_cmid($cmid);
+        // Same as quiz_settings::create_for_cmid() (Moodle 4.2+), which 4.1 does not have.
+        $cm = get_coursemodule_from_id('quiz', $cmid, 0, false, MUST_EXIST);
+        $quizobj = quiz_settings::create((int) $cm->instance);
         require_login($quizobj->get_course(), false, $quizobj->get_cm());
         require_capability($capability, $quizobj->get_context());
         if (empty($quizobj->get_quiz()->qawanarequired)) {

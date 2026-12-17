@@ -81,4 +81,36 @@ final class service_status_test extends \advanced_testcase {
             $this->assertTrue(get_string_manager()->string_exists($id, 'quizaccess_qawana'));
         }
     }
+
+    /**
+     * A site without a current Qawana plan (or with an expired one) is blocked; an exhausted plan is
+     * left to the service, which knows whether the student is already covered.
+     */
+    public function test_plan_blocked(): void {
+        $this->resetAfterTest();
+        $this->assertNull(service_status::plan_blocked(false));
+        // Data stored by an older version (no plan yet) without a link: nothing to ask, not blocked.
+        set_config('serviceinfo', json_encode(['checkedat' => time()]), 'quizaccess_qawana');
+        $this->assertNull(service_status::plan_blocked());
+        service_status::save((object) ['plan' => (object) ['status' => 'site_without_plan', 'blocked' => 'site_without_plan']]);
+        $this->assertSame('sitewithoutplan', service_status::plan_blocked(false));
+        service_status::save((object) ['plan' => (object) ['status' => 'plan_exhausted', 'blocked' => null]]);
+        $this->assertNull(service_status::plan_blocked(false));
+        service_status::save_plan_block('plan_expired');
+        $this->assertSame('planexpired', service_status::plan_blocked(false));
+        service_status::save((object) ['plan' => null]);
+        $this->assertNull(service_status::plan_blocked(false));
+
+        $this->assertSame('sitewithoutplan', api_client::known_error('site_without_plan'));
+        $this->assertSame('planexpired', api_client::known_error('plan_expired'));
+        $this->assertSame('planexhausted', api_client::known_error('plan_exhausted'));
+        // Students: not linked means Qawana is not available (no buttons, no identity registration).
+        $this->assertSame('licenseinactive', service_status::student_block());
+
+        $ids = ['sitewithoutplan', 'planexpired', 'planexhausted', 'notice_sitewithoutplan', 'notice_planexpired',
+            'notice_assignplan', 'quizpanel_unavailable'];
+        foreach ($ids as $id) {
+            $this->assertTrue(get_string_manager()->string_exists($id, 'quizaccess_qawana'));
+        }
+    }
 }

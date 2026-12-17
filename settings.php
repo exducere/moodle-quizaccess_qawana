@@ -24,6 +24,11 @@
 
 defined('MOODLE_INTERNAL') || die();
 
+// The registration code callback lives in lib.php. Moodle does not load a quiz access rule's
+// lib.php on the settings page, and a callback that is not callable is skipped without any error:
+// without this line the code was saved but never used (0.9.4).
+require_once(__DIR__ . '/lib.php');
+
 if ($hassiteconfig) {
     $settings->add(new admin_setting_heading(
         'quizaccess_qawana/connection',

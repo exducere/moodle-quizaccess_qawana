@@ -37,7 +37,7 @@ Inside Moodle the plugin adds:
 
 ## Requirements and paid service
 
-- Moodle 4.5 LTS to 5.3 (tested on 4.5 and 5.3.2), PHP 8.1+ with the `sodium` extension
+- Moodle 4.1 LTS to 5.3 (tested on 4.1, 4.5 and 5.3.2), PHP 7.4+ (as your Moodle requires) with the `sodium` extension
   (bundled with PHP).
 - MySQL/MariaDB or PostgreSQL.
 - **A Qawana subscription.** The plugin is free and GPL, but it works together with the Qawana

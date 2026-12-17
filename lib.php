@@ -48,3 +48,11 @@ function quizaccess_qawana_register_site(): void {
         set_config('registrationcode', '', 'quizaccess_qawana');
     }
 }
+
+/**
+ * Moodle 4.1 to 4.3: same as the before_http_headers hook of db/hooks.php (Moodle 4.4+ calls
+ * the hook instead and skips this function).
+ */
+function quizaccess_qawana_before_http_headers(): void {
+    \quizaccess_qawana\hook_callbacks::admin_notices();
+}

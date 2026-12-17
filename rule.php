@@ -27,6 +27,11 @@ use mod_quiz\quiz_settings;
 use quizaccess_qawana\local\launcher;
 use quizaccess_qawana\local\license;
 
+defined('MOODLE_INTERNAL') || die();
+
+// Moodle 4.1: declares the 4.2+ class names used below (access_rule_base, quiz_settings).
+\quizaccess_qawana\local\compat::aliases();
+
 /**
  * Requires the Qawana desktop app and a valid licence for the institution.
  */
@@ -354,6 +359,11 @@ class quizaccess_qawana extends access_rule_base {
             if (!\quizaccess_qawana\local\access::status($cm, (int) $USER->id, $this->timenow)['canstart']) {
                 return get_string('requiresapp', 'quizaccess_qawana');
             }
+            // No Qawana plan assigned to this site (or it expired): no button, a clear message.
+            // The Qawana panel of the description shows why, in a red box.
+            if (\quizaccess_qawana\local\service_status::plan_blocked() !== null) {
+                return get_string('requiresapp', 'quizaccess_qawana');
+            }
             return get_string('requiresapp', 'quizaccess_qawana') . ' ' . self::launch_button($this->quizobj->get_cmid());
         }
         return false;
@@ -394,9 +404,11 @@ class quizaccess_qawana extends access_rule_base {
         $context = $this->quizobj->get_context();
         $staff = has_capability('quizaccess/qawana:viewreports', $context);
         $preview = launcher::is_preview($context, (int) $USER->id);
+        // Students: Qawana cannot be used on this site now (no plan, licence not active...).
+        $blocked = $staff ? null : \quizaccess_qawana\local\service_status::student_block();
 
         // A single branded panel: status (and profile, for teachers), buttons and the preview note.
-        $status = get_string('quizpanel_status', 'quizaccess_qawana');
+        $status = get_string($blocked ? 'quizpanel_unavailable' : 'quizpanel_status', 'quizaccess_qawana');
         if ($staff || $preview) {
             $profile = \quizaccess_qawana\local\policy::decode($this->quizobj->get_quiz()->qawanapolicy ?? null)['profile'];
             $status .= ' · ' . get_string(
@@ -408,11 +420,21 @@ class quizaccess_qawana extends access_rule_base {
         $head = html_writer::div(
             html_writer::empty_tag('img', ['src' => $OUTPUT->image_url('logo', 'quizaccess_qawana')->out(false),
                 'alt' => 'Qawana', 'class' => 'qawana-quizpanel-logo']) .
-            html_writer::span(html_writer::span('', 'qawana-quizpanel-dot') . s($status), 'qawana-quizpanel-status'),
+            html_writer::span(
+                html_writer::span('', 'qawana-quizpanel-dot') . s($status),
+                'qawana-quizpanel-status' . ($blocked ? ' qawana-quizpanel-status-off' : '')
+            ),
             'qawana-quizpanel-head'
         );
 
         $body = '';
+        if ($blocked) {
+            $body .= html_writer::div(
+                get_string($blocked, 'quizaccess_qawana'),
+                'qawana-quizpanel-alert',
+                ['role' => 'alert']
+            );
+        }
         if ($staff) {
             // Not linked, free trial ended or licence inactive.
             $body .= \quizaccess_qawana\local\service_status::render_notices(
@@ -447,7 +469,7 @@ class quizaccess_qawana extends access_rule_base {
         if ($preview) {
             $body .= html_writer::div(get_string('previewbutton_help', 'quizaccess_qawana'), 'qawana-quizpanel-note');
         }
-        if (!$staff) {
+        if (!$staff && !$blocked) {
             // Students: they can register their biometrics (face and ID document) early with their phone.
             $back = new moodle_url('/mod/quiz/view.php', ['id' => $this->quizobj->get_cmid()]);
             $body .= html_writer::link(
@@ -456,6 +478,6 @@ class quizaccess_qawana extends access_rule_base {
                 ['class' => 'qawana-identity-link']
             );
         }
-        return html_writer::div($head . $body, 'qawana-quizpanel');
+        return html_writer::div($head . $body, 'qawana-quizpanel' . ($blocked ? ' qawana-quizpanel-off' : ''));
     }
 }

@@ -28,6 +28,9 @@ use quizaccess_qawana\local\page;
 use quizaccess_qawana\local\report;
 use quizaccess_qawana\local\ui;
 
+// Moodle 4.1: declares the 4.2+ class names used below.
+\quizaccess_qawana\local\compat::aliases();
+
 $cmid = required_param('cmid', PARAM_INT);
 [$course, $cm] = get_course_and_cm_from_cmid($cmid, 'quiz');
 require_login($course, false, $cm);

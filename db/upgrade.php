@@ -124,5 +124,33 @@ function xmldb_quizaccess_qawana_upgrade($oldversion) {
         }
         upgrade_plugin_savepoint(true, 2026121101, 'quizaccess', 'qawana');
     }
+    if ($oldversion < 2026121500) {
+        // 0.9.4: before this version the registration code could stay saved without being used.
+        // A site that has a pending code and is not linked yet tries to link with it now.
+        $pending = (string) get_config('quizaccess_qawana', 'registrationcode') !== '';
+        if ($pending && (string) get_config('quizaccess_qawana', 'siteid') === '') {
+            require_once(__DIR__ . '/../lib.php');
+            try {
+                quizaccess_qawana_register_site();
+            } catch (\Throwable $e) {
+                set_config('lastregistrationerror', $e->getMessage(), 'quizaccess_qawana');
+                set_config('registrationcode', '', 'quizaccess_qawana');
+            }
+        }
+        upgrade_plugin_savepoint(true, 2026121500, 'quizaccess', 'qawana');
+    }
+    if ($oldversion < 2026121502) {
+        // 0.9.5/0.9.6: the licence now says whether this site has a Qawana plan. Renew it now, so
+        // the dashboard sees the new version and the quiz page applies the plan at once.
+        if (\quizaccess_qawana\local\service_status::linked()) {
+            try {
+                \quizaccess_qawana\local\license::refresh();
+            } catch (\Throwable $e) {
+                // Qawana not reachable: the hourly task or the quiz page will renew it.
+                debugging('Qawana licence renewal after upgrade failed: ' . $e->getMessage(), DEBUG_DEVELOPER);
+            }
+        }
+        upgrade_plugin_savepoint(true, 2026121502, 'quizaccess', 'qawana');
+    }
     return true;
 }

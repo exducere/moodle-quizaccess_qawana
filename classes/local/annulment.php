@@ -19,6 +19,11 @@ namespace quizaccess_qawana\local;
 use mod_quiz\quiz_attempt;
 use mod_quiz\quiz_settings;
 
+defined('MOODLE_INTERNAL') || die();
+
+// Moodle 4.1: declares the 4.2+ class names used below.
+\quizaccess_qawana\local\compat::aliases();
+
 /**
  * Annulment and holding of attempt grades from the Qawana report.
  *
@@ -426,6 +431,6 @@ class annulment {
             'timemodified' => time(),
         ]);
         $attempt->sumgrades = $sumgrades;
-        $quizobj->get_grade_calculator()->recompute_final_grade((int) $attempt->userid);
+        compat::recompute_final_grade($quizobj, (int) $attempt->userid);
     }
 }

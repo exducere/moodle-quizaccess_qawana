@@ -32,6 +32,14 @@ class hook_callbacks {
      * @param \core\hook\output\before_http_headers $hook
      */
     public static function before_http_headers(\core\hook\output\before_http_headers $hook): void {
+        self::admin_notices();
+    }
+
+    /**
+     * Adds the Qawana notices on the site administration home. Shared by the hook (Moodle 4.4+)
+     * and the legacy lib.php callback (Moodle 4.1 to 4.3).
+     */
+    public static function admin_notices(): void {
         global $PAGE, $CFG;
         if (during_initial_install() || !empty($CFG->upgraderunning) || $PAGE->pagetype !== 'admin-index') {
             return;

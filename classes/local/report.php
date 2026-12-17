@@ -18,6 +18,11 @@ namespace quizaccess_qawana\local;
 
 use mod_quiz\quiz_settings;
 
+defined('MOODLE_INTERNAL') || die();
+
+// Moodle 4.1: declares the 4.2+ class names used below.
+\quizaccess_qawana\local\compat::aliases();
+
 /**
  * Data for the Qawana report of a quiz.
  *

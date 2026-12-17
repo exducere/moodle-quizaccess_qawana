@@ -281,6 +281,9 @@ class api_client {
             'trial_exam_limit' => 'trialexamlimit',
             'trial_site_limit' => 'trialsitelimit',
             'license_inactive' => 'licenseinactive',
+            'site_without_plan' => 'sitewithoutplan',
+            'plan_expired' => 'planexpired',
+            'plan_exhausted' => 'planexhausted',
         ];
         return $known[$title] ?? null;
     }

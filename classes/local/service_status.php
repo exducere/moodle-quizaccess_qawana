@@ -40,6 +40,9 @@ class service_status {
         $info = [
             'plugin' => isset($response->plugin) && is_object($response->plugin) ? $response->plugin : null,
             'trial' => isset($response->trial) && is_object($response->trial) ? $response->trial : null,
+            'plan' => isset($response->plan) && is_object($response->plan) ? $response->plan : null,
+            // Since 0.9.6: data stored by 0.9.4 or older has no plan; it must be asked again.
+            'planchecked' => true,
             'checkedat' => time(),
         ];
         set_config('serviceinfo', json_encode($info), 'quizaccess_qawana');
@@ -57,7 +60,80 @@ class service_status {
         }
         $info->plugin = isset($info->plugin) && is_object($info->plugin) ? $info->plugin : null;
         $info->trial = isset($info->trial) && is_object($info->trial) ? $info->trial : null;
+        $info->plan = isset($info->plan) && is_object($info->plan) ? $info->plan : null;
         return $info;
+    }
+
+    /**
+     * Seconds before the plan of this site is checked again with Qawana, blocked or not: a plan
+     * assigned or removed in the dashboard shows up in Moodle within this time.
+     */
+    const PLAN_RECHECK_SECS = 120;
+
+    /** Plan errors of the service that stop exams on this whole site. */
+    const PLAN_BLOCKS = ['site_without_plan' => 'sitewithoutplan', 'plan_expired' => 'planexpired'];
+
+    /**
+     * Is this Moodle site blocked because it has no Qawana plan assigned, or its plan expired?
+     *
+     * In Qawana a site and a plan are separate: each site needs one current plan assigned in the
+     * dashboard. The stored answer is checked again every couple of minutes (at most one request
+     * for the whole site), so assigning or removing a plan shows up soon.
+     *
+     * @param bool $recheck Ask Qawana again if the stored answer is a couple of minutes old.
+     * @return string|null Language string of the reason, or null if exams can start.
+     */
+    public static function plan_blocked(bool $recheck = true): ?string {
+        $info = self::info();
+        $code = $info->plan->blocked ?? null;
+        $blocked = is_string($code) && isset(self::PLAN_BLOCKS[$code]);
+        // Stored before 0.9.6 (no plan data yet): ask Qawana now instead of waiting up to an hour.
+        $unknown = empty($info->planchecked);
+        $stale = $unknown || time() - (int) ($info->checkedat ?? 0) > self::PLAN_RECHECK_SECS;
+        // Only when Qawana is in use (not in the free trial, which has no site plan).
+        $trial = !empty($info->trial) && empty($info->plan);
+        if ($recheck && $stale && !$trial && self::linked()) {
+            try {
+                license::refresh();
+            } catch (\Throwable $e) {
+                // Qawana not reachable: keep the stored answer, but do not ask on every page view.
+                $info->checkedat = time();
+                $info->planchecked = true;
+                set_config('serviceinfo', json_encode($info), 'quizaccess_qawana');
+            }
+            return self::plan_blocked(false);
+        }
+        return $blocked ? self::PLAN_BLOCKS[$code] : null;
+    }
+
+    /**
+     * Why students cannot use Qawana on this site right now (not linked, licence not active, free
+     * trial over, no current plan), or null if they can. Used to hide the Qawana buttons and the
+     * early identity registration, and to show the reason in a visible box.
+     *
+     * @return string|null Language string of the reason.
+     */
+    public static function student_block(): ?string {
+        if (!self::linked() || self::trial_expired() || !license::current_allows_exams()) {
+            return 'licenseinactive';
+        }
+        return self::plan_blocked();
+    }
+
+    /**
+     * Stores the plan block that the service just returned when creating a launch.
+     *
+     * @param string $code Error code of the service (site_without_plan, plan_expired).
+     */
+    public static function save_plan_block(string $code): void {
+        if (!isset(self::PLAN_BLOCKS[$code])) {
+            return;
+        }
+        $info = self::info();
+        $info->plan = (object) ['status' => $code, 'blocked' => $code];
+        $info->planchecked = true;
+        $info->checkedat = time();
+        set_config('serviceinfo', json_encode($info), 'quizaccess_qawana');
     }
 
     /**
@@ -143,6 +219,19 @@ class service_status {
             $out[] = ['type' => 'error', 'html' => $html];
         } else if (!license::current_allows_exams()) {
             $out[] = ['type' => 'error', 'html' => get_string('licenseinactive', 'quizaccess_qawana')];
+        } else if (self::plan_blocked() !== null) {
+            $reason = self::plan_blocked(false);
+            $html = get_string('notice_' . $reason, 'quizaccess_qawana');
+            if ($admin) {
+                $html .= ' ' . \html_writer::link(
+                    self::dashboard_url('/plataformas'),
+                    get_string('notice_assignplan', 'quizaccess_qawana'),
+                    ['target' => '_blank', 'rel' => 'noopener']
+                );
+            } else {
+                $html .= ' ' . get_string('notice_askadmin', 'quizaccess_qawana');
+            }
+            $out[] = ['type' => 'error', 'html' => $html];
         }
         if ($admin) {
             $plugin = self::info()->plugin;

@@ -19,6 +19,11 @@ namespace quizaccess_qawana\local;
 use mod_quiz\quiz_attempt;
 use mod_quiz\quiz_settings;
 
+defined('MOODLE_INTERNAL') || die();
+
+// Moodle 4.1: declares the 4.2+ class names used below.
+\quizaccess_qawana\local\compat::aliases();
+
 /**
  * Tests for grades held because of incidents and for the automatic review with Qawana.
  *
@@ -51,7 +56,7 @@ final class review_test extends \advanced_testcase {
             quiz_add_quiz_question($qgen->create_question('truefalse', null, ['category' => $cat->id])->id, $quiz, 0, 1);
         }
         $quizobj = quiz_settings::create($quiz->id);
-        $quizobj->get_grade_calculator()->recompute_quiz_sumgrades();
+        \quizaccess_qawana\local\compat::recompute_quiz_sumgrades($quizobj);
         $quizobj = quiz_settings::create($quiz->id);
 
         $now = time();
@@ -321,7 +326,7 @@ final class review_test extends \advanced_testcase {
     public function test_manual_regrade_keeps_grade_held(): void {
         $this->resetAfterTest();
         [$quizobj, $attempt] = $this->quiz_with_attempt();
-        $quizobj->get_grade_calculator()->recompute_all_attempt_sumgrades();
+        \quizaccess_qawana\local\compat::recompute_all_attempt_sumgrades($quizobj);
         $event = \mod_quiz\event\attempt_regraded::create(['context' => $quizobj->get_context(), 'objectid' => $attempt->id,
             'relateduserid' => $attempt->userid, 'other' => ['quizid' => $quizobj->get_quizid()]]);
         $event->trigger();

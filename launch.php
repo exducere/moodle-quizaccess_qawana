@@ -65,6 +65,11 @@ $data = [
 // Same decision as Moodle: overrides, quiz access rules and availability
 // conditions. If Moodle does not allow the attempt now, no code is created.
 $status = access::status($cm, (int) $USER->id);
+// No Qawana plan assigned to this Moodle site, or it expired (previews are still allowed).
+$planblock = $preview ? null : \quizaccess_qawana\local\service_status::plan_blocked();
+if ($planblock) {
+    $status = ['canstart' => false, 'blockedreasons' => [get_string($planblock, 'quizaccess_qawana')]];
+}
 if (!$status['canstart']) {
     $data['blocked'] = true;
     $data['reasons'] = array_map(fn($r) => ['text' => $r], $status['blockedreasons']);
@@ -80,10 +85,16 @@ if (!$status['canstart']) {
     try {
         $launch = launcher::create($cm, (int) $USER->id);
     } catch (moodle_exception $e) {
-        // Free trial limit or licence no longer active (e.g. the trial ended): a clear message
-        // instead of an error page.
-        if (!in_array($e->errorcode, ['trialexamlimit', 'licenseinactive'], true)) {
+        // Free trial limit, licence no longer active (e.g. the trial ended) or no current Qawana
+        // plan for this site: a clear message instead of an error page.
+        $clear = ['trialexamlimit', 'licenseinactive', 'sitewithoutplan', 'planexpired', 'planexhausted'];
+        if (!in_array($e->errorcode, $clear, true)) {
             throw $e;
+        }
+        // Remember it, so the quiz page stops offering the button.
+        $codes = array_flip(\quizaccess_qawana\local\service_status::PLAN_BLOCKS);
+        if (isset($codes[$e->errorcode])) {
+            \quizaccess_qawana\local\service_status::save_plan_block($codes[$e->errorcode]);
         }
         $launch = null;
         $data['blocked'] = true;

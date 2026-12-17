@@ -62,17 +62,23 @@ $PAGE->set_heading(get_string('identitytitle', 'quizaccess_qawana'));
 
 $error = null;
 $c = null;
-try {
-    $c = $client->create_enrollment_checkin((int) $USER->id);
-    if (!empty($c->checkin_id)) {
-        // Only the user who requested it can query its status.
-        $SESSION->quizaccess_qawana_checkins = array_slice(array_merge(
-            $SESSION->quizaccess_qawana_checkins ?? [],
-            [$c->checkin_id]
-        ), -5);
+// Qawana cannot be used on this site now (no plan, licence not active...): no registration either.
+$blocked = \quizaccess_qawana\local\service_status::student_block();
+if ($blocked !== null) {
+    $error = get_string($blocked, 'quizaccess_qawana');
+} else {
+    try {
+        $c = $client->create_enrollment_checkin((int) $USER->id);
+        if (!empty($c->checkin_id)) {
+            // Only the user who requested it can query its status.
+            $SESSION->quizaccess_qawana_checkins = array_slice(array_merge(
+                $SESSION->quizaccess_qawana_checkins ?? [],
+                [$c->checkin_id]
+            ), -5);
+        }
+    } catch (moodle_exception $e) {
+        $error = $e->getMessage();
     }
-} catch (moodle_exception $e) {
-    $error = $e->getMessage();
 }
 
 $data = [

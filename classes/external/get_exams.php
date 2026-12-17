@@ -23,6 +23,11 @@ use core_external\external_single_structure;
 use core_external\external_value;
 use quizaccess_qawana\local\launcher;
 
+defined('MOODLE_INTERNAL') || die();
+
+// Moodle 4.1: declares the 4.2+ class names used below.
+\quizaccess_qawana\local\compat::aliases();
+
 /**
  * "My exams" list of the app: Qawana quizzes in the course of the launch.
  * Only works with the token that enter.php gave the app.

@@ -30,6 +30,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # Oldest supported: Moodle 4.1 LTS with its lowest and highest PHP.
+          - php: '7.4'
+            moodle-branch: 'MOODLE_401_STABLE'
+            database: 'pgsql'
+          - php: '8.1'
+            moodle-branch: 'MOODLE_401_STABLE'
+            database: 'mariadb'
           - php: '8.1'
             moodle-branch: 'MOODLE_405_STABLE'
             database: 'pgsql'
@@ -95,8 +102,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: moodle-plugin-ci mustache
 
+      # Each Moodle branch minifies AMD modules with its own Babel version, so the committed
+      # amd/build only matches the newer branches.
       - name: Grunt
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.moodle-branch != 'MOODLE_401_STABLE' }}
         run: moodle-plugin-ci grunt --max-lint-warnings 0
 
       - name: PHPUnit tests
