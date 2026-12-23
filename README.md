@@ -22,7 +22,7 @@ devices connected...).
 Inside Moodle the plugin adds:
 
 - A **Qawana proctoring** section in the quiz settings: proctoring profile (Strict, Standard,
-  Flexible, Open book) and individual controls, plus what to do with the grade when the attempt
+  Flexible, Open book, Lab, Monitor only) and individual controls, plus what to do with the grade when the attempt
   has incidents (hold it until reviewed, annul it, or nothing).
 - Site settings where the institution sets the default profile and can lock any control for
   every quiz.
@@ -43,7 +43,8 @@ Inside Moodle the plugin adds:
 - **A Qawana subscription.** The plugin is free and GPL, but it works together with the Qawana
   service (exam sessions, evidence storage, identity checks and the desktop app), which is a
   paid service for institutions. Institutions register at https://qawana.app and get a
-  single-use **registration code** for each Moodle site. A free trial is available.
+  single-use **registration code** for each Moodle site. The free Discover plan has no time
+  limit: one Moodle site and 30 exams per month.
 - Web services enabled with the REST protocol, and `webservice/rest:use` allowed for students
   (the same requirement as the Moodle mobile app).
 - Moodle cron running (licence renewal, attempt review and evidence copy).
@@ -88,6 +89,8 @@ Described in the privacy provider (`classes/privacy/provider.php`). In short:
   turned off with *Send username and email*); proctoring events, camera and screen captures,
   room photos, identity photos (face and ID document); technical details of the computer.
 - Stored by the Qawana recordings service when the second camera is used: video without audio.
+- Stored by the Qawana recordings service for 30 days with the *Lab* profile (whole exam with camera
+  and microphone) or the *Monitor only* profile (exam screen, without audio).
 - Stored in Moodle: launches (a few hours), the review of each attempt, the annulment history
   and a copy of the evidence photos. All of it is exported and deleted through the Privacy API.
 

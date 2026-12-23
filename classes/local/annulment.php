@@ -58,6 +58,12 @@ class annulment {
     /** @var string Action: release the held grade. */
     const RELEASE = 'release';
 
+    /**
+     * @var int actorid left when the data of the teacher who acted is deleted (Privacy API). It is not 0,
+     *     because the action must not look automatic: Qawana may change its own actions, never a teacher's.
+     */
+    const ANONYMOUS = -1;
+
     /** @var int actorid of automatic Qawana actions. */
     const SYSTEM = 0;
 

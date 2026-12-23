@@ -26,6 +26,7 @@ require(__DIR__ . '/../../../../config.php');
 
 use core\output\notification;
 use quizaccess_qawana\local\annulment;
+use quizaccess_qawana\local\group_access;
 use quizaccess_qawana\local\page;
 
 $cmid = required_param('cmid', PARAM_INT);
@@ -41,6 +42,7 @@ if (!data_submitted()) {
 
 $back = new moodle_url('/mod/quiz/accessrule/qawana/attempt.php', ['cmid' => $cmid, 'attemptid' => $attemptid]);
 $attempt = $DB->get_record('quiz_attempts', ['id' => $attemptid, 'quiz' => $quizobj->get_quizid()], '*', MUST_EXIST);
+group_access::require_access($quizobj->get_cm(), (int) $attempt->userid);
 $reason = required_param('reason', PARAM_TEXT);
 
 try {

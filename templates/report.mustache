@@ -32,8 +32,10 @@
         "rows": [{"fullname": "Ana Perez", "email": "ana@example.edu", "attemptno": 1, "count": 5,
             "level": "serious", "chips": [{"name": "Face cut off"}], "grade": "0.00 / 60.00",
             "annulled": true, "date": "2/12/26, 23:56", "detailurl": "#", "reviewurl": "#",
-            "recording": true, "recviewurl": "#", "recdownloadurl": "#"}],
+            "recording": true, "recviewurl": "#", "recdownloadurl": "#",
+            "examrecording": true, "examviewurl": "#", "examdownloadurl": "#"}],
         "showrecordings": true,
+        "showexamrecordings": true,
         "hasrows": true,
         "shown": 1
     }
@@ -135,6 +137,7 @@
                     <th scope="col">{{#str}} colincidents, quizaccess_qawana {{/str}}</th>
                     <th scope="col">{{#str}} colgrade, quizaccess_qawana {{/str}}</th>
                     <th scope="col"><a href="{{sorturl}}" class="qawana-sort">{{#str}} coldate, quizaccess_qawana {{/str}} {{{icons.sort}}}</a></th>
+                    {{#showexamrecordings}}<th scope="col">{{#str}} colexamrecording, quizaccess_qawana {{/str}}</th>{{/showexamrecordings}}
                     {{#showrecordings}}<th scope="col">{{#str}} colrecording, quizaccess_qawana {{/str}}</th>{{/showrecordings}}
                     <th scope="col">{{#str}} colactions, quizaccess_qawana {{/str}}</th>
                 </tr>
@@ -165,6 +168,15 @@
                         {{#preview}}<span class="badge qawana-badge-preview">{{#str}} previewbadge, quizaccess_qawana {{/str}}</span>{{/preview}}
                     </td>
                     <td class="qawana-nowrap">{{date}}</td>
+                    {{#showexamrecordings}}
+                    <td class="qawana-nowrap">
+                        {{#examrecording}}
+                        {{#examviewurl}}<a class="btn btn-sm btn-outline-secondary" href="{{examviewurl}}" target="_blank" rel="noopener">{{#str}} recordingview, quizaccess_qawana {{/str}}</a>{{/examviewurl}}
+                        {{#examdownloadurl}}<a class="btn btn-sm btn-outline-secondary" href="{{examdownloadurl}}" target="_blank" rel="noopener">{{#str}} recordingdownload, quizaccess_qawana {{/str}}</a>{{/examdownloadurl}}
+                        {{/examrecording}}
+                        {{^examrecording}}<span class="qawana-muted">-</span>{{/examrecording}}
+                    </td>
+                    {{/showexamrecordings}}
                     {{#showrecordings}}
                     <td class="qawana-nowrap">
                         {{#recording}}

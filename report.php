@@ -24,6 +24,7 @@
 
 require(__DIR__ . '/../../../../config.php');
 
+use quizaccess_qawana\local\group_access;
 use quizaccess_qawana\local\page;
 use quizaccess_qawana\local\report;
 use quizaccess_qawana\local\ui;
@@ -63,7 +64,7 @@ page::setup($quizobj, $url, get_string('reporttitle', 'quizaccess_qawana'));
 $error = null;
 $rows = [];
 try {
-    $rows = (new report($quizobj))->rows();
+    $rows = (new report($quizobj))->visible_rows();
 } catch (moodle_exception $e) {
     $error = $e->getMessage();
 }
@@ -74,16 +75,17 @@ $canannul = has_capability('quizaccess/qawana:annulattempts', $quizobj->get_cont
 // Side recording (second camera): "Watch" and "Download" per attempt, depending on capabilities.
 $canviewrec = has_capability('quizaccess/qawana:viewrecordings', $quizobj->get_context());
 $candownloadrec = has_capability('quizaccess/qawana:downloadrecordings', $quizobj->get_context());
+// Exam recording of the computer (Lab profile): same capabilities, its own column.
 $withrecording = [];
+$withexamrecording = [];
 if ($canviewrec || $candownloadrec) {
-    $withrecording = quizaccess_qawana\local\recordings::attempts_with_recording(
-        $rows,
-        $DB->get_field('quizaccess_qawana', 'policy', ['quizid' => $quiz->id]) ?: null
-    );
+    $quizpolicyjson = $DB->get_field('quizaccess_qawana', 'policy', ['quizid' => $quiz->id]) ?: null;
+    $withrecording = quizaccess_qawana\local\recordings::attempts_with_recording($rows, $quizpolicyjson);
+    $withexamrecording = quizaccess_qawana\local\recordings::attempts_with_recording($rows, $quizpolicyjson, 'desktop');
 }
-$recordingurl = fn(int $attemptid, string $action) => (new moodle_url(
+$recordingurl = fn(int $attemptid, string $action, string $source = 'phone') => (new moodle_url(
     '/mod/quiz/accessrule/qawana/recording.php',
-    ['cmid' => $cmid, 'attemptid' => $attemptid, 'action' => $action, 'sesskey' => sesskey()]
+    ['cmid' => $cmid, 'attemptid' => $attemptid, 'action' => $action, 'source' => $source, 'sesskey' => sesskey()]
 ))->out(false);
 
 // Incident types present in the quiz, for the filter.
@@ -139,6 +141,9 @@ foreach (array_slice($filtered, $pagenum * $perpage, $perpage) as $r) {
         'recording' => $attempt && !empty($withrecording[$attempt->id]),
         'recviewurl' => $attempt && $canviewrec ? $recordingurl((int) $attempt->id, 'view') : null,
         'recdownloadurl' => $attempt && $candownloadrec ? $recordingurl((int) $attempt->id, 'download') : null,
+        'examrecording' => $attempt && !empty($withexamrecording[$attempt->id]),
+        'examviewurl' => $attempt && $canviewrec ? $recordingurl((int) $attempt->id, 'view', 'desktop') : null,
+        'examdownloadurl' => $attempt && $candownloadrec ? $recordingurl((int) $attempt->id, 'download', 'desktop') : null,
     ];
 }
 
@@ -166,10 +171,15 @@ $data = [
     'shown' => count($filtered),
     'canannul' => $canannul,
     'showrecordings' => !empty($withrecording),
+    'showexamrecordings' => !empty($withexamrecording),
     'backurl' => (new moodle_url('/mod/quiz/view.php', ['id' => $cmid]))->out(false),
 ];
 
 echo $OUTPUT->header();
+if (group_access::without_groups($quizobj->get_cm())) {
+    // Separate groups and the teacher is in none: say why the report is empty.
+    echo $OUTPUT->notification(get_string('notingroup'), \core\output\notification::NOTIFY_WARNING);
+}
 echo $OUTPUT->render_from_template('quizaccess_qawana/report', $data);
 echo $OUTPUT->paging_bar(count($filtered), $pagenum, $perpage, $url);
 echo $OUTPUT->footer();

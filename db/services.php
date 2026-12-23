@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
- * Web service used by the Qawana app to render the exam.
+ * Web service used by the Qawana app to render the exam, and the AJAX functions of the plugin pages.
  *
  * The app never receives the student's password: it exchanges an entry token signed
  * by Qawana in enter.php and gets a token for this service, restricted to the quiz
@@ -34,6 +34,18 @@ $functions = [
         'description' => 'Qawana quizzes in the course of the launch ("My exams" list of the app).',
         'type' => 'read',
         'services' => ['quizaccess_qawana_app'],
+    ],
+    'quizaccess_qawana_get_launch_status' => [
+        'classname' => \quizaccess_qawana\external\get_launch_status::class,
+        'description' => 'Whether the app has used the code shown to the student or the attempt has finished.',
+        'type' => 'read',
+        'ajax' => true,
+    ],
+    'quizaccess_qawana_get_identity_status' => [
+        'classname' => \quizaccess_qawana\external\get_identity_status::class,
+        'description' => 'How far the early biometric registration started by the user is.',
+        'type' => 'read',
+        'ajax' => true,
     ],
 ];
 

@@ -154,7 +154,22 @@ class report {
     }
 
     /**
-     * The attempt a session belongs to.
+     * The rows of {@see rows()} the current user may see: in separate groups mode, only those of
+     * the students of their groups. The report pages use this; the scheduled task uses rows().
+     *
+     * @return \stdClass[]
+     */
+    public function visible_rows(): array {
+        $visible = group_access::visible_users($this->quizobj->get_cm());
+        $rows = $this->rows();
+        if ($visible === null) {
+            return $rows;
+        }
+        return array_values(array_filter($rows, fn($r) => isset($visible[(int) $r->userid])));
+    }
+
+    /**
+     * The attempt a session belongs to: the one it names or, only if it names none, by time.
      *
      * @param \stdClass $session
      * @param \stdClass[] $attempts attempts of the same user in this quiz
@@ -167,6 +182,9 @@ class report {
                     return $a;
                 }
             }
+            // It names an attempt that is not here (deleted, for example): giving its incidents to
+            // another attempt could hold or annul the wrong grade.
+            return null;
         }
         $from = (int) ($session->first_event_at ?? $session->created_at);
         $to = (int) ($session->last_event_at ?? $from);
@@ -275,6 +293,19 @@ class report {
         if ((int) ($data->quiz_id ?? 0) !== (int) $this->quizobj->get_quizid()) {
             throw new \moodle_exception('evidencenotfound', 'quizaccess_qawana');
         }
+        return $data;
+    }
+
+    /**
+     * Same as {@see session_report()}, for a session id that comes from the browser: the student who
+     * took it must also be visible to the current user (separate groups).
+     *
+     * @param string $sessionid
+     * @return \stdClass
+     */
+    public function visible_session_report(string $sessionid): \stdClass {
+        $data = $this->session_report($sessionid);
+        group_access::require_access($this->quizobj->get_cm(), (int) ($data->moodle_user_id ?? 0));
         return $data;
     }
 

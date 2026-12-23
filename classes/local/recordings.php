@@ -17,8 +17,10 @@
 namespace quizaccess_qawana\local;
 
 /**
- * Side recording (second camera): the student's phone records the exam from the side and the
- * video is kept by the Qawana recordings service.
+ * Recordings kept by the Qawana recordings service:
+ *  - "phone": side recording (second camera), the student's phone records the exam from the side;
+ *  - "desktop": exam recording, the Qawana app records the whole exam and uploads it (Lab profile
+ *    or recording "cloud"); it is kept 30 days.
  *
  * Moodle stores neither the video nor its URL. To watch it, the teacher clicks "Watch" or
  * "Download" in the report; recording.php checks the capability, asks the service for a
@@ -36,6 +38,12 @@ class recordings {
     /** Actions accepted by the service. */
     const ACTIONS = ['view', 'download'];
 
+    /** Recording sources: the phone (second camera) or the computer (Lab and Monitor only profiles). */
+    const SOURCES = ['phone', 'desktop'];
+
+    /** Days the service keeps the exam recording of the computer. */
+    const DESKTOP_RETENTION_DAYS = 30;
+
     /**
      * Capability required by each action.
      *
@@ -47,15 +55,31 @@ class recordings {
     }
 
     /**
-     * Whether the second camera was on in a resolved configuration (JSON of a launch, of a
-     * reviewed attempt or of the quiz).
+     * Whether a recording of that source was on in a resolved configuration (JSON of a launch, of
+     * a reviewed attempt or of the quiz): the second camera for "phone", recording "cloud"
+     * (camera) or "screen" (Monitor only) for "desktop".
      *
      * @param string|null $json
+     * @param string $source phone or desktop
      * @return bool
      */
-    public static function enabled_in(?string $json): bool {
+    public static function enabled_in(?string $json, string $source = 'phone'): bool {
         $data = $json ? json_decode($json, true) : null;
-        return is_array($data) && in_array($data['second_camera'] ?? 'off', ['recommended', 'required'], true);
+        return is_array($data) && self::enabled_values($data, $source);
+    }
+
+    /**
+     * Same as {@see enabled_in()} for an already decoded configuration.
+     *
+     * @param array $values
+     * @param string $source
+     * @return bool
+     */
+    private static function enabled_values(array $values, string $source): bool {
+        if ($source === 'desktop') {
+            return in_array($values['recording'] ?? 'video', ['cloud', 'screen'], true);
+        }
+        return in_array($values['second_camera'] ?? 'off', ['recommended', 'required'], true);
     }
 
     /**
@@ -65,9 +89,10 @@ class recordings {
      *
      * @param \stdClass[] $rows rows from {@see report::rows()}
      * @param string|null $quizpolicy stored JSON of the quiz (quizaccess_qawana.policy)
+     * @param string $source phone (second camera) or desktop (exam recording)
      * @return array<int, bool> attemptid => true
      */
-    public static function attempts_with_recording(array $rows, ?string $quizpolicy): array {
+    public static function attempts_with_recording(array $rows, ?string $quizpolicy, string $source = 'phone'): array {
         global $DB;
         $sessionids = [];
         foreach ($rows as $r) {
@@ -90,10 +115,10 @@ class recordings {
         $bysession = [];
         foreach ($policies as $p) {
             if ($p->policy !== null && $p->policy !== '') {
-                $bysession[$p->sessionid] = self::enabled_in($p->policy);
+                $bysession[$p->sessionid] = self::enabled_in($p->policy, $source);
             }
         }
-        $current = policy::effective($quizpolicy)['second_camera'] !== 'off';
+        $current = self::enabled_values(policy::effective($quizpolicy), $source);
         $out = [];
         foreach ($rows as $r) {
             if (empty($r->attemptid)) {

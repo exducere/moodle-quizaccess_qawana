@@ -68,7 +68,88 @@ class directory {
     }
 
     /**
-     * Fills in the names the service is missing (exams from before 0.8.0).
+     * Of these quizzes, the ones that use or have used Qawana on this site. The service only gets
+     * data about them, whatever ids it asks for.
+     *
+     * @param int[] $quizids
+     * @return int[]
+     */
+    public static function qawana_quizzes(array $quizids): array {
+        global $DB;
+        if (!$quizids) {
+            return [];
+        }
+        [$insql, $params] = $DB->get_in_or_equal($quizids);
+        return array_map('intval', $DB->get_fieldset_sql(
+            "SELECT quizid FROM {quizaccess_qawana} WHERE required = 1 AND quizid $insql
+              UNION
+             SELECT quizid FROM {quizaccess_qawana_launch} WHERE quizid $insql
+              UNION
+             SELECT quizid FROM {quizaccess_qawana_check} WHERE quizid $insql
+              UNION
+             SELECT quizid FROM {quizaccess_qawana_annul} WHERE quizid $insql",
+            array_merge($params, $params, $params, $params)
+        ));
+    }
+
+    /**
+     * Of these users, the ones who have used Qawana on this site: they opened it, or have an attempt
+     * in a quiz that requires it or that Qawana reviewed.
+     *
+     * @param int[] $userids
+     * @return int[]
+     */
+    public static function qawana_users(array $userids): array {
+        global $DB;
+        if (!$userids) {
+            return [];
+        }
+        [$insql, $params] = $DB->get_in_or_equal($userids);
+        return array_map('intval', $DB->get_fieldset_sql(
+            "SELECT userid FROM {quizaccess_qawana_launch} WHERE userid $insql
+              UNION
+             SELECT userid FROM {quizaccess_qawana_check} WHERE userid $insql
+              UNION
+             SELECT userid FROM {quizaccess_qawana_annul} WHERE userid $insql
+              UNION
+             SELECT qa.userid
+               FROM {quiz_attempts} qa
+               JOIN {quizaccess_qawana} q ON q.quizid = qa.quiz AND q.required = 1
+              WHERE qa.userid $insql",
+            array_merge($params, $params, $params, $params)
+        ));
+    }
+
+    /**
+     * May Qawana support write to this user? Those who have used Qawana, and those enrolled in a
+     * course with a quiz that requires it: a student may ask for help before being able to start,
+     * and launches are only kept for a few hours.
+     *
+     * @param int $userid
+     * @return bool
+     */
+    public static function can_receive_support(int $userid): bool {
+        global $DB;
+        if (self::qawana_users([$userid])) {
+            return true;
+        }
+        $courses = enrol_get_users_courses($userid, true, 'id');
+        if (!$courses) {
+            return false;
+        }
+        [$insql, $params] = $DB->get_in_or_equal(array_keys($courses));
+        return $DB->record_exists_sql(
+            "SELECT 1
+               FROM {quiz} q
+               JOIN {quizaccess_qawana} qq ON qq.quizid = q.id AND qq.required = 1
+              WHERE q.course $insql",
+            $params
+        );
+    }
+
+    /**
+     * Fills in the names the service is missing (exams from before 0.8.0), only for users and
+     * quizzes that have used Qawana on this site.
      *
      * @param api_client|null $client For tests.
      * @return array [users sent, quizzes sent]
@@ -82,6 +163,9 @@ class directory {
         $missing = $client->get_missing_directory();
         $userids = array_slice(array_map('intval', (array) ($missing->missing_user_ids ?? [])), 0, self::BATCH);
         $quizids = array_slice(array_map('intval', (array) ($missing->missing_quiz_ids ?? [])), 0, self::BATCH);
+        // The ids come from outside: never send data about anyone or anything unrelated to Qawana.
+        $userids = self::qawana_users($userids);
+        $quizids = self::qawana_quizzes($quizids);
 
         $users = [];
         if ($userids) {

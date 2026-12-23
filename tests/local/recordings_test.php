@@ -80,4 +80,35 @@ final class recordings_test extends \advanced_testcase {
             policy::encode('standard', ['second_camera' => 'recommended'])
         ));
     }
+
+    public function test_attempts_with_exam_recording(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $lab = json_encode(policy::effective(policy::encode('lab', [])));
+        $standard = json_encode(policy::effective(policy::encode('standard', [])));
+        foreach (['exs_l' => $lab, 'exs_s' => $standard, 'exs_n' => null] as $sid => $json) {
+            $DB->insert_record('quizaccess_qawana_launch', (object) ['userid' => 2, 'cmid' => 1, 'quizid' => 1,
+                'launchref' => 'ref_' . $sid, 'sessionid' => $sid, 'timecreated' => time(), 'timeexpires' => time() + 60,
+                'policy' => $json]);
+        }
+        $rows = [
+            (object) ['attemptid' => 20, 'sessions' => [(object) ['session_id' => 'exs_l']]],
+            (object) ['attemptid' => 21, 'sessions' => [(object) ['session_id' => 'exs_s']]],
+            (object) ['attemptid' => 22, 'sessions' => [(object) ['session_id' => 'exs_n']]],
+        ];
+        $this->assertTrue(recordings::enabled_in($lab, 'desktop'));
+        $this->assertFalse(recordings::enabled_in($lab, 'phone'));
+        $this->assertFalse(recordings::enabled_in($standard, 'desktop'));
+        // Monitor only: the exam screen is recorded and uploaded.
+        $this->assertTrue(recordings::enabled_in(json_encode(policy::effective(policy::encode('monitor', []))), 'desktop'));
+        // The Lab profile records the computer, not the phone.
+        $this->assertSame([20 => true], recordings::attempts_with_recording($rows, null, 'desktop'));
+        $this->assertSame([], recordings::attempts_with_recording($rows, null));
+        // Without a configuration in the launch, the quiz's current one applies.
+        $this->assertSame([20 => true, 22 => true], recordings::attempts_with_recording(
+            $rows,
+            policy::encode('lab', []),
+            'desktop'
+        ));
+    }
 }

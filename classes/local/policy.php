@@ -42,10 +42,45 @@ class policy {
     const DEFAULT_PROFILE = 'standard';
 
     /** Profiles, in the order they are offered. */
-    const PROFILES = ['strict', 'standard', 'flexible', 'open_book'];
+    const PROFILES = ['strict', 'standard', 'flexible', 'open_book', 'lab', 'monitor'];
 
     /** Objects that can be allowed (detector classes). Never the phone. */
     const OBJECTS = ['book', 'laptop', 'tv', 'remote', 'bottle', 'cup'];
+
+    /** Instructions the student accepts before starting, in the order the app shows them. */
+    const INSTRUCTIONS = ['lighting', 'background', 'framing', 'glasses', 'desk', 'recording'];
+
+    /**
+     * Controls with several choices: options, prefix of the option strings and names of the
+     * quiz form fields (mode select and one checkbox per option).
+     */
+    const LISTS = [
+        'allowed_objects' => ['options' => self::OBJECTS, 'string' => 'policy_object_',
+            'mode' => 'qawanap_objects_mode', 'field' => 'qawanap_obj_', 'custom' => 'policy_objects_custom',
+            'none' => 'policy_objects_none'],
+        'instructions' => ['options' => self::INSTRUCTIONS, 'string' => 'policy_instruction_',
+            'mode' => 'qawanap_instructions_mode', 'field' => 'qawanap_ins_', 'custom' => 'policy_instructions_custom',
+            'none' => 'policy_instructions_none'],
+    ];
+
+    /**
+     * Monitor only (2026-12-22): the computer has no camera, microphone or speakers. These values
+     * always apply with that profile, even over what the institution locked, and the exam screen
+     * is recorded and uploaded ("screen", only available in this profile).
+     */
+    const MONITOR_FIXED = [
+        'multiple_faces' => 'off', 'voice' => 'off', 'gaze' => 'off', 'scene_change' => 'off', 'low_light' => 'off',
+        'liveness_during' => 'off', 'voice_alerts' => false, 'space_photos' => false, 'background' => 'off',
+        'second_camera' => 'off', 'recording' => 'screen',
+    ];
+
+    /** Monitor only: controls that make no sense there (hidden in the form and in the report). */
+    const MONITOR_HIDDEN = ['multiple_faces', 'voice', 'voice_sensitivity', 'gaze', 'gaze_after_s', 'allowed_objects',
+        'background', 'space_photos', 'second_camera', 'scene_change', 'framing', 'low_light', 'liveness_during',
+        'identity_every_s', 'saver_mode', 'voice_alerts'];
+
+    /** Monitor only: the only instructions that do not talk about the camera. */
+    const MONITOR_INSTRUCTIONS = ['desk', 'recording'];
 
     /**
      * Configurable controls and their possible values (in form order).
@@ -72,25 +107,27 @@ class policy {
             'battery_min' => [30, 50, 80, 100],
             'saver_mode' => [true, false],
             'voice_alerts' => [true, false],
-            'recording' => ['video', 'photos'],
+            'recording' => ['video', 'photos', 'cloud'],
             'space_photos' => [true, false],
+            'background' => ['plain', 'architectural', 'off'],
             'second_camera' => ['off', 'recommended', 'required'],
+            'incidents' => ['flag', 'none'],
         ];
     }
 
     /**
-     * Form sections (quiz and site). `allowed_objects` is rendered separately, at the end of
-     * its section.
+     * Form sections (quiz and site). The controls of {@see LISTS} are rendered separately.
      *
      * @return array<string, string[]> section => controls
      */
     public static function groups(): array {
         return [
+            'before' => ['instructions'],
             'people' => ['multiple_faces', 'voice', 'voice_sensitivity', 'gaze', 'gaze_after_s', 'allowed_objects'],
-            'environment' => ['space_photos', 'second_camera', 'scene_change', 'framing', 'low_light'],
+            'environment' => ['background', 'space_photos', 'second_camera', 'scene_change', 'framing', 'low_light'],
             'identity' => ['liveness_during', 'identity_every_s'],
             'equipment' => ['network', 'offline_tolerance_s', 'battery_min', 'saver_mode'],
-            'exam' => ['keys', 'voice_alerts', 'recording'],
+            'exam' => ['incidents', 'keys', 'voice_alerts', 'recording'],
         ];
     }
 
@@ -121,13 +158,20 @@ class policy {
             'voice_alerts' => true,
             'recording' => 'video',
             'space_photos' => true,
+            // Background behind the student for the verification photo (2026-12-20): "plain" (plain
+            // wall, few edges), "architectural" (panels, brick, wood or patterns are fine; only
+            // forbidden objects, other people or a dark background are rejected) or "off".
+            'background' => 'architectural',
             // Second camera (phone at the side): off in every profile; it is enabled by hand.
             'second_camera' => 'off',
+            // With "none" (Lab): nothing is flagged as an incident; answer screenshots are still kept.
+            'incidents' => 'flag',
+            'instructions' => self::INSTRUCTIONS,
         ];
         switch ($profile) {
             case 'strict':
                 return array_merge($standard, ['voice_sensitivity' => 'high', 'liveness_during' => 'high',
-                    'battery_min' => 80, 'saver_mode' => false]);
+                    'battery_min' => 80, 'saver_mode' => false, 'background' => 'plain']);
             case 'flexible':
                 return array_merge($standard, [
                     'multiple_faces' => 'log', 'voice' => 'log', 'voice_sensitivity' => 'low', 'gaze' => 'log',
@@ -137,9 +181,35 @@ class policy {
                 ]);
             case 'open_book':
                 return array_merge($standard, ['allowed_objects' => ['book'], 'gaze_after_s' => 10]);
+            case 'lab':
+                // Computer lab (2026-12-18): other people and noise are normal, so nothing is
+                // flagged to the student and nothing interrupts them; since 2026-12-20 what the AI
+                // detects is still recorded ("log") and shown in orange as "lab" in the timeline. Answer
+                // screenshots are kept and the whole exam is recorded and uploaded ("cloud": kept
+                // 30 days, teachers can watch and download it from the report).
+                return array_merge($standard, [
+                    'multiple_faces' => 'log', 'voice' => 'log', 'gaze' => 'log', 'scene_change' => 'log',
+                    'framing' => 'wide', 'low_light' => 'log', 'liveness_during' => 'off', 'identity_every_s' => 300,
+                    'battery_min' => 30, 'voice_alerts' => false, 'recording' => 'cloud', 'space_photos' => false,
+                    'incidents' => 'none',
+                    // Computers and classmates are always behind the student in a lab.
+                    'background' => 'off',
+                ]);
+            case 'monitor':
+                return array_merge($standard, self::MONITOR_FIXED, ['instructions' => self::MONITOR_INSTRUCTIONS]);
             default:
                 return $standard;
         }
+    }
+
+    /**
+     * Does the exam use the camera, the microphone and the biometric check? Not with "Monitor only".
+     *
+     * @param array $effective resolved configuration
+     * @return bool
+     */
+    public static function uses_camera(array $effective): bool {
+        return ($effective['profile'] ?? '') !== 'monitor';
     }
 
     /**
@@ -152,14 +222,14 @@ class policy {
      */
     public static function clean_value(string $key, $value) {
         $controls = self::controls();
-        if ($key === 'allowed_objects') {
+        if (isset(self::LISTS[$key])) {
             if (is_string($value)) {
                 $value = $value === '' ? [] : explode(',', $value);
             }
             if (!is_array($value)) {
                 return null;
             }
-            return array_values(array_intersect(self::OBJECTS, array_map('strval', $value)));
+            return array_values(array_intersect(self::LISTS[$key]['options'], array_map('strval', $value)));
         }
         if (!isset($controls[$key]) || $value === null || $value === '') {
             return null;
@@ -234,7 +304,7 @@ class policy {
      */
     public static function site_locked(): array {
         $locked = [];
-        foreach (array_merge(array_keys(self::controls()), ['allowed_objects']) as $key) {
+        foreach (array_merge(array_keys(self::controls()), array_keys(self::LISTS)) as $key) {
             if (!get_config('quizaccess_qawana', 'policy_' . $key . '_locked')) {
                 continue;
             }
@@ -248,7 +318,7 @@ class policy {
 
     /**
      * Configuration in force: profile, then the teacher's changes and finally what the
-     * institution locked.
+     * institution locked. With "Monitor only", what needs a camera stays off whatever they say.
      *
      * @param string|null $json stored text of the quiz (null: default profile)
      * @param array|null $locked for tests; defaults to {@see site_locked()}
@@ -263,6 +333,10 @@ class policy {
         foreach ($locked ?? self::site_locked() as $key => $value) {
             $values[$key] = $value;
         }
+        if ($saved['profile'] === 'monitor') {
+            $values = array_merge($values, self::MONITOR_FIXED);
+            $values['instructions'] = array_values(array_intersect($values['instructions'], self::MONITOR_INSTRUCTIONS));
+        }
         $customized = $values != self::profile_values($saved['profile']);
         return ['version' => self::VERSION, 'profile' => $saved['profile'], 'customized' => $customized] + $values;
     }
@@ -275,11 +349,12 @@ class policy {
      * @return string
      */
     public static function value_label(string $key, $value): string {
-        if ($key === 'allowed_objects') {
+        if (isset(self::LISTS[$key])) {
             if (!$value) {
-                return get_string('policy_objects_none', 'quizaccess_qawana');
+                return get_string(self::LISTS[$key]['none'], 'quizaccess_qawana');
             }
-            return implode(', ', array_map(fn($o) => get_string('policy_object_' . $o, 'quizaccess_qawana'), $value));
+            $prefix = self::LISTS[$key]['string'];
+            return implode(', ', array_map(fn($o) => get_string($prefix . $o, 'quizaccess_qawana'), $value));
         }
         if (is_bool($value)) {
             return get_string($value ? 'yes' : 'no');
@@ -311,8 +386,9 @@ class policy {
         $rows = [[get_string('policy_profile', 'quizaccess_qawana'),
             get_string('policy_profile_' . ($effective['profile'] ?? self::DEFAULT_PROFILE), 'quizaccess_qawana') .
             (!empty($effective['customized']) ? ' · ' . get_string('policy_customized', 'quizaccess_qawana') : '')]];
-        foreach (array_merge(array_keys(self::controls()), ['allowed_objects']) as $key) {
-            if (array_key_exists($key, $effective)) {
+        $hidden = self::uses_camera($effective) ? [] : self::MONITOR_HIDDEN;
+        foreach (array_merge(array_keys(self::controls()), array_keys(self::LISTS)) as $key) {
+            if (array_key_exists($key, $effective) && !in_array($key, $hidden, true)) {
                 $rows[] = [get_string('policy_' . $key, 'quizaccess_qawana'), self::value_label($key, $effective[$key])];
             }
         }

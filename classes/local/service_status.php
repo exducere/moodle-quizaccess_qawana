@@ -170,7 +170,7 @@ class service_status {
     /**
      * Address of a page of the Qawana dashboard (same host as the API).
      *
-     * @param string $path e.g. /pagos
+     * @param string $path e.g. /plataformas
      * @return string
      */
     public static function dashboard_url(string $path = ''): string {
@@ -207,13 +207,8 @@ class service_status {
         if (self::trial_expired()) {
             $a = userdate((int) self::trial_ends_at(), get_string('strftimedate', 'langconfig'));
             $html = get_string('notice_trialexpired', 'quizaccess_qawana', $a);
-            if ($admin) {
-                $html .= ' ' . \html_writer::link(
-                    self::dashboard_url('/pagos'),
-                    get_string('notice_chooseplan', 'quizaccess_qawana'),
-                    ['target' => '_blank', 'rel' => 'noopener']
-                );
-            } else {
+            // Status only: Moodle Marketplace does not allow links to external sales pages.
+            if (!$admin) {
                 $html .= ' ' . get_string('notice_askadmin', 'quizaccess_qawana');
             }
             $out[] = ['type' => 'error', 'html' => $html];

@@ -33,6 +33,9 @@ final class report_test extends \advanced_testcase {
             'first_event_at' => 1100, 'last_event_at' => 1900], [$a1, $a2]));
         $this->assertSame($a2, report::match_attempt((object) ['created_at' => 4800, 'first_event_at' => 5050,
             'last_event_at' => 5900], [$a1, $a2]));
+        // It names an attempt that does not exist: never matched by time to another one.
+        $this->assertNull(report::match_attempt((object) ['attempt_id' => 99, 'created_at' => 900,
+            'first_event_at' => 1100, 'last_event_at' => 1900], [$a1, $a2]));
         $this->assertNull(report::match_attempt((object) ['created_at' => 9000, 'first_event_at' => 9000,
             'last_event_at' => 9500], [$a1, $a2]));
     }

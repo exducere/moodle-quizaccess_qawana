@@ -90,6 +90,7 @@ class api_client {
      * @param bool $spacephotos Whether the quiz asks for room photos.
      * @param array|null $student username and email (null: not sent)
      * @param array|null $quiz name, course_id and course_name (null: not sent)
+     * @param bool $biometric Whether the exam verifies the student's identity (not with "Monitor only").
      * @return \stdClass session_id, launch_id, launch_token, launch_url, token_expires_at, code, code_expires_at
      */
     public function create_launch(
@@ -101,7 +102,8 @@ class api_client {
         bool $preview = false,
         bool $spacephotos = true,
         ?array $student = null,
-        ?array $quiz = null
+        ?array $quiz = null,
+        bool $biometric = true
     ): \stdClass {
         $body = [
             'moodle_user_id' => $userid,
@@ -113,6 +115,8 @@ class api_client {
             // Exam room photos ("Environment" section of the quiz settings; the service also checks
             // whether they are enabled for the institution).
             'space_photos' => $spacephotos,
+            // Without a camera there is no face to register or compare.
+            'biometric' => $biometric,
         ];
         if ($student !== null) {
             $body['student'] = ['moodle_user_id' => $userid] + $student;
@@ -183,21 +187,33 @@ class api_client {
     }
 
     /**
-     * Single-use token (60 s) to watch or download the side recording of an attempt.
+     * Single-use token (60 s) to watch or download a recording of an attempt: the side recording
+     * (phone) or the exam recording of the computer (desktop).
      * The caller has already checked the capability in Moodle; the recordings service logs who
      * watched or downloaded it ($viewerid).
      *
      * @param int $attemptid quiz_attempts.id
      * @param int $viewerid Moodle user who watches or downloads
      * @param string $action view or download
+     * @param string $source phone (side recording) or desktop (exam recording)
      * @return \stdClass token, url (player or download), expires_at
      */
-    public function create_recording_access(int $attemptid, int $viewerid, string $action): \stdClass {
-        return $this->request('POST', '/v1/recordings/access-tokens', [
+    public function create_recording_access(
+        int $attemptid,
+        int $viewerid,
+        string $action,
+        string $source = 'phone'
+    ): \stdClass {
+        $body = [
             'attempt_id' => $attemptid,
             'moodle_user_id' => $viewerid,
             'action' => $action,
-        ]);
+        ];
+        if ($source === 'desktop') {
+            // Exam recording of the computer (Lab profile); without it, the side recording.
+            $body['source'] = 'desktop';
+        }
+        return $this->request('POST', '/v1/recordings/access-tokens', $body);
     }
 
     /**

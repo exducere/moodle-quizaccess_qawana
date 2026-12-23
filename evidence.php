@@ -28,6 +28,7 @@ require(__DIR__ . '/../../../../config.php');
 
 use quizaccess_qawana\local\api_client;
 use quizaccess_qawana\local\evidence_store;
+use quizaccess_qawana\local\group_access;
 use quizaccess_qawana\local\page;
 use quizaccess_qawana\local\report;
 
@@ -42,11 +43,15 @@ $context = $quizobj->get_context();
 \core\session\manager::write_close();
 
 $attempt = $attemptid ? $DB->get_record('quiz_attempts', ['id' => $attemptid, 'quiz' => $quizobj->get_quizid()]) : null;
+if ($attempt) {
+    group_access::require_access($quizobj->get_cm(), (int) $attempt->userid);
+}
 $file = $attempt ? evidence_store::get($context, (int) $attempt->id, $evidenceid) : null;
 
 if (!$file) {
     $client = new api_client();
-    $rep = (new report($quizobj, $client))->session_report($sessionid);
+    // The session may belong to another student than the attempt: it is checked too.
+    $rep = (new report($quizobj, $client))->visible_session_report($sessionid);
     $found = false;
     foreach ($rep->evidence ?? [] as $ev) {
         if ($ev->evidence_id === $evidenceid && !empty($ev->uploaded)) {

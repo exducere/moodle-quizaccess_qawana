@@ -48,15 +48,31 @@ class launcher {
     const SERVICE = 'quizaccess_qawana_app';
 
     /**
-     * Creates a launch for the current user in the given quiz.
+     * Does the quiz require Qawana?
+     *
+     * @param int $quizid
+     * @return bool
+     */
+    public static function quiz_requires_qawana(int $quizid): bool {
+        global $DB;
+        return $DB->record_exists('quizaccess_qawana', ['quizid' => $quizid, 'required' => 1]);
+    }
+
+    /**
+     * Creates a launch for the current user in the given quiz, which must require Qawana: nothing
+     * about any other quiz is sent to the service.
      *
      * @param \cm_info|\stdClass $cm Quiz course module.
      * @param int $userid
      * @param api_client|null $client For tests.
      * @return \stdClass launch_url, code, token_expires_at, code_expires_at, session_id
+     * @throws \moodle_exception qawananotenabled if the quiz does not require Qawana
      */
     public static function create($cm, int $userid, ?api_client $client = null): \stdClass {
         global $DB;
+        if (!self::quiz_requires_qawana((int) $cm->instance)) {
+            throw new \moodle_exception('qawananotenabled', 'quizaccess_qawana');
+        }
         $now = time();
         $policy = self::policy_for_quiz((int) $cm->instance);
         $record = (object) [
@@ -85,7 +101,8 @@ class launcher {
             $preview,
             !empty($policy['space_photos']),
             $send ? directory::user($userid) : null,
-            $send ? directory::quiz((int) $cm->instance) : null
+            $send ? directory::quiz((int) $cm->instance) : null,
+            policy::uses_camera($policy)
         );
         $result->preview = $preview;
         $result->launchid = (int) $record->id;
@@ -337,7 +354,7 @@ class launcher {
     }
 
     /**
-     * Status of a launch for the code page (launch.php polls it every few seconds): `used` once
+     * Status of a launch for the code page (the page asks for it every few seconds): `used` once
      * the app has entered Moodle with it (the web service token was issued) and `finished` when
      * the student finished an attempt of that quiz after it was created. In either case the page
      * goes back to the quiz start, so nobody tries a code that no longer works.

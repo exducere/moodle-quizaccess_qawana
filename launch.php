@@ -42,6 +42,13 @@ $context = context_module::instance($cm->id);
 if (!launcher::can_launch($context, (int) $USER->id)) {
     require_capability('mod/quiz:attempt', $context);
 }
+if (!launcher::quiz_requires_qawana((int) $cm->instance)) {
+    throw new moodle_exception(
+        'qawananotenabled',
+        'quizaccess_qawana',
+        new moodle_url('/mod/quiz/view.php', ['id' => $cmid])
+    );
+}
 $preview = launcher::is_preview($context, (int) $USER->id);
 
 $PAGE->set_url(new moodle_url('/mod/quiz/accessrule/qawana/launch.php', ['cmid' => $cmid]));
@@ -108,11 +115,10 @@ if (!empty($launch)) {
     $data['launchurl'] = $launch->launch_url;
     // The page goes back to the quiz start when the app uses the code or the attempt finishes.
     if (!empty($launch->launchid)) {
-        $data['statusurl'] = (new moodle_url(
-            '/mod/quiz/accessrule/qawana/launchstatus.php',
-            ['id' => $launch->launchid, 'sesskey' => sesskey()]
-        ))->out(false);
-        $data['viewurl'] = (new moodle_url('/mod/quiz/view.php', ['id' => $cmid]))->out(false);
+        $PAGE->requires->js_call_amd('quizaccess_qawana/launchstatus', 'init', [
+            (int) $launch->launchid,
+            (new moodle_url('/mod/quiz/view.php', ['id' => $cmid]))->out(false),
+        ]);
     }
     $data['againform'] = quizaccess_qawana::launch_button(
         $cmid,

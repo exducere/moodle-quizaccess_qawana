@@ -26,6 +26,7 @@ require(__DIR__ . '/../../../../config.php');
 
 use mod_quiz\quiz_attempt;
 use quizaccess_qawana\local\annulment;
+use quizaccess_qawana\local\group_access;
 use quizaccess_qawana\local\page;
 use quizaccess_qawana\local\report;
 use quizaccess_qawana\local\ui;
@@ -51,7 +52,7 @@ $report = new report($quizobj);
 $row = null;
 $error = null;
 try {
-    foreach ($report->rows() as $r) {
+    foreach ($report->visible_rows() as $r) {
         if (
             ($attemptid && (int) $r->attemptid === $attemptid)
                 || ($sessionid !== '' && in_array($sessionid, array_column($r->sessions, 'session_id'), true))
@@ -76,17 +77,26 @@ if (!$row && !$attempt && !$error) {
     throw new moodle_exception('attemptnotfound', 'quizaccess_qawana', $reporturl);
 }
 $userid = (int) ($attempt->userid ?? $row->userid ?? 0);
+if ($userid) {
+    // Separate groups: also for attempts found without a Qawana session.
+    group_access::require_access($quizobj->get_cm(), $userid);
+}
 $user = $row->user ?? \core_user::get_user($userid);
 
 // Timeline like the one in the Qawana dashboard: every event in order, serious ones in
 // bold, with the camera and screen photo of each incident and the room photos.
 $timeline = [];
+// Lab profile: minute of the exam recording where each incident can be seen, linked to the player.
+$canviewrec = has_capability(quizaccess_qawana\local\recordings::capability('view'), $context);
+$recattemptid = (int) ($row->attemptid ?? $attempt->id ?? 0);
 $evlink = fn($session, $id) => (new moodle_url(
     '/mod/quiz/accessrule/qawana/evidence.php',
     ['cmid' => $cmid, 'session' => $session, 'id' => $id, 'attemptid' => $row->attemptid ?? 0]
 ))->out(false);
 foreach ($events as $ev) {
-    $level = ui::event_level($ev->severity);
+    // Computer lab profile: recorded without interrupting the student (orange, not counted).
+    $lab = !empty($ev->details->lab);
+    $level = $lab ? 'lab' : ui::event_level($ev->severity);
     $photos = [];
     if ($ev->camera) {
         $photos[] = ['url' => $evlink($ev->session_id, $ev->camera), 'label' => get_string('timelinecamera', 'quizaccess_qawana')];
@@ -109,6 +119,19 @@ foreach ($events as $ev) {
     $ctx = $ev->details->context ?? null;
     $question = isset($ctx->question) ? get_string('incidentquestion', 'quizaccess_qawana', (int) $ctx->question)
         . ((($ctx->app_focused ?? null) === false) ? ' · ' . get_string('timelinenotfocused', 'quizaccess_qawana') : '') : null;
+    $videoat = null;
+    $videourl = null;
+    // The app only sends it when the exam video is uploaded (Lab, Monitor only).
+    if (isset($ev->details->video_offset_ms) && is_numeric($ev->details->video_offset_ms)) {
+        $secs = max(0, (int) floor($ev->details->video_offset_ms / 1000));
+        $videoat = get_string('timelinevideoat', 'quizaccess_qawana', sprintf('%d:%02d', intdiv($secs, 60), $secs % 60));
+        if ($canviewrec && $recattemptid) {
+            $videourl = (new moodle_url('/mod/quiz/accessrule/qawana/recording.php', [
+                'cmid' => $cmid, 'attemptid' => $recattemptid, 'action' => 'view', 'source' => 'desktop',
+                'at' => $secs, 'sesskey' => sesskey(),
+            ]))->out(false);
+        }
+    }
     $note = $ev->note ?? (($ev->type === 'incident_acknowledged' && !empty($ev->details->label)) ? s($ev->details->label) : null);
     $timeline[] = [
         'time' => userdate($ev->occurred_at, get_string('strftimetime24', 'core_langconfig')),
@@ -118,11 +141,14 @@ foreach ($events as $ev) {
         'serious' => $level === 'serious',
         'question' => $question,
         'note' => $note,
-        'policy' => $ev->incident && (($ev->details->policy_action ?? null) === 'log')
-            ? get_string('policy_loggedonly', 'quizaccess_qawana') : null,
+        'policy' => $lab ? get_string('timelinelab', 'quizaccess_qawana')
+            : ($ev->incident && (($ev->details->policy_action ?? null) === 'log')
+            ? get_string('policy_loggedonly', 'quizaccess_qawana') : null),
+        'videoat' => $videoat,
+        'videourl' => $videourl,
         'photos' => $photos,
         'hasphotos' => !empty($photos),
-        'pending' => $ev->incident && $ev->pending ? get_string('evidencepending', 'quizaccess_qawana') : null,
+        'pending' => ($ev->incident || $lab) && $ev->pending ? get_string('evidencepending', 'quizaccess_qawana') : null,
     ];
 }
 $serious = count(array_filter($events, fn($e) => $e->incident && ui::event_level($e->severity) === 'serious'));
@@ -140,7 +166,7 @@ $history = [];
 if ($attempt) {
     $actors = [];
     foreach (annulment::history((int) $attempt->id) as $h) {
-        $actors[$h->actorid] ??= $h->actorid ? \core_user::get_user($h->actorid) : null;
+        $actors[$h->actorid] ??= $h->actorid > 0 ? \core_user::get_user($h->actorid) : null;
         $history[] = [
             'kind' => $h->action,
             'action' => get_string('history_' . $h->action, 'quizaccess_qawana'),

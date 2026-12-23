@@ -23,6 +23,8 @@ use core_privacy\local\request\contextlist;
 use core_privacy\local\request\transform;
 use core_privacy\local\request\userlist;
 use core_privacy\local\request\writer;
+use quizaccess_qawana\local\annulment;
+use quizaccess_qawana\local\evidence_store;
 
 /**
  * Privacy provider: data sent to the external Qawana service, launches kept for a few hours,
@@ -113,6 +115,12 @@ class provider implements
                   JOIN {context} ctx ON ctx.instanceid = cm.id AND ctx.contextlevel = :level
                  WHERE c.userid = :userid";
         $list->add_from_sql($sql, ['level' => CONTEXT_MODULE, 'userid' => $userid]);
+        // Evidence photos, also without an automatic review.
+        $sql = "SELECT f.contextid
+                  FROM {files} f
+                 WHERE f.component = :component AND f.filearea = :filearea AND f.userid = :userid";
+        $list->add_from_sql($sql, ['component' => evidence_store::COMPONENT, 'filearea' => evidence_store::AREA,
+            'userid' => $userid]);
         return $list;
     }
 
@@ -148,6 +156,12 @@ class provider implements
                 'SELECT userid FROM {quizaccess_qawana_check} WHERE quizid = :quizid',
                 ['quizid' => $quizid]
             );
+            $userlist->add_from_sql(
+                'userid',
+                'SELECT userid FROM {files} WHERE contextid = :contextid AND component = :component
+                    AND filearea = :filearea AND userid > 0',
+                ['contextid' => $context->id, 'component' => evidence_store::COMPONENT, 'filearea' => evidence_store::AREA]
+            );
         }
     }
 
@@ -164,6 +178,32 @@ class provider implements
         }
         return (int) $DB->get_field_sql("SELECT cm.instance FROM {course_modules} cm
                 JOIN {modules} m ON m.id = cm.module AND m.name = 'quiz' WHERE cm.id = ?", [$context->instanceid]);
+    }
+
+    /**
+     * Attempts of these users with evidence photos stored in a context. The owner is taken from the
+     * photos and from the attempts, so photos of an attempt that no longer exists are included.
+     *
+     * @param \context $context
+     * @param int[] $userids
+     * @return int[] attempt ids
+     */
+    private static function evidence_attempts(\context $context, array $userids): array {
+        global $DB;
+        if (!$userids) {
+            return [];
+        }
+        [$filesql, $fileparams] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED, 'f');
+        [$attemptsql, $attemptparams] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED, 'a');
+        return array_map('intval', $DB->get_fieldset_sql(
+            "SELECT DISTINCT f.itemid
+               FROM {files} f
+          LEFT JOIN {quiz_attempts} qa ON qa.id = f.itemid
+              WHERE f.contextid = :contextid AND f.component = :component AND f.filearea = :filearea
+                AND f.filename <> '.' AND (f.userid $filesql OR qa.userid $attemptsql)",
+            ['contextid' => $context->id, 'component' => evidence_store::COMPONENT, 'filearea' => evidence_store::AREA]
+                + $fileparams + $attemptparams
+        ));
     }
 
     /**
@@ -190,15 +230,16 @@ class provider implements
                 'timecreated'
             );
             $checks = $DB->get_records('quizaccess_qawana_check', ['quizid' => self::quizid($context), 'userid' => $userid]);
-            if (!$launches && !$annuls && !$checks) {
+            $withphotos = self::evidence_attempts($context, [$userid]);
+            if (!$launches && !$annuls && !$checks && !$withphotos) {
                 continue;
             }
-            foreach ($checks as $c) {
+            foreach ($withphotos as $attemptid) {
                 writer::with_context($context)->export_area_files(
-                    [get_string('pluginname', 'quizaccess_qawana'), 'evidence', $c->attemptid],
-                    'quizaccess_qawana',
-                    'evidence',
-                    $c->attemptid
+                    [get_string('pluginname', 'quizaccess_qawana'), 'evidence', $attemptid],
+                    evidence_store::COMPONENT,
+                    evidence_store::AREA,
+                    $attemptid
                 );
             }
             $data = array_map(fn($l) => [
@@ -254,12 +295,32 @@ class provider implements
         }
         [$insql, $params] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED);
         $params['quizid'] = $quizid;
-        $attemptids = $DB->get_fieldset_select('quiz_attempts', 'id', "quiz = :quizid AND userid $insql", $params);
-        $fs = get_file_storage();
-        foreach ($attemptids as $id) {
-            $fs->delete_area_files($context->id, 'quizaccess_qawana', 'evidence', $id);
+        foreach (self::evidence_attempts($context, $userids) as $attemptid) {
+            evidence_store::delete_attempt($context, $attemptid);
         }
         $DB->delete_records_select('quizaccess_qawana_check', "quizid = :quizid AND userid $insql", $params);
+    }
+
+    /**
+     * Removes who annulled, reverted or released attempts of other students. The history stays,
+     * because it is part of the student's record and explains their grade.
+     *
+     * @param int $quizid
+     * @param int[] $userids teachers
+     */
+    private static function anonymise_actors(int $quizid, array $userids): void {
+        global $DB;
+        if (!$quizid || !$userids) {
+            return;
+        }
+        [$insql, $params] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED);
+        $DB->set_field_select(
+            'quizaccess_qawana_annul',
+            'actorid',
+            annulment::ANONYMOUS,
+            "quizid = :quizid AND actorid $insql",
+            $params + ['quizid' => $quizid]
+        );
     }
 
     /**
@@ -274,6 +335,7 @@ class provider implements
             if ($context->contextlevel == CONTEXT_MODULE) {
                 $DB->delete_records('quizaccess_qawana_launch', ['userid' => $userid, 'cmid' => $context->instanceid]);
                 $DB->delete_records('quizaccess_qawana_annul', ['userid' => $userid, 'quizid' => self::quizid($context)]);
+                self::anonymise_actors(self::quizid($context), [$userid]);
                 self::delete_checks($context, [$userid]);
             }
         }
@@ -296,6 +358,7 @@ class provider implements
         unset($params['cmid']);
         $params['quizid'] = self::quizid($context);
         $DB->delete_records_select('quizaccess_qawana_annul', "quizid = :quizid AND userid $insql", $params);
+        self::anonymise_actors($params['quizid'], $userlist->get_userids());
         self::delete_checks($context, $userlist->get_userids());
     }
 }

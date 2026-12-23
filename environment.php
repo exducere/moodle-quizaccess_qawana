@@ -42,8 +42,8 @@ if (!in_array($side, ['front', 'back', 'left', 'right'], true)) {
     throw new moodle_exception('environmentnotfound', 'quizaccess_qawana');
 }
 $client = new api_client();
-// The session must belong to this quiz (session_report checks it).
-(new report($quizobj, $client))->session_report($sessionid);
+// The session must belong to this quiz and to a student the user may see (separate groups).
+(new report($quizobj, $client))->visible_session_report($sessionid);
 $bytes = $client->get_environment($sessionid, $side);
 
 header('Content-Type: image/jpeg');

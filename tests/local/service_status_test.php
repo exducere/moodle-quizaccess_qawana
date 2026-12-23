@@ -59,12 +59,13 @@ final class service_status_test extends \advanced_testcase {
         $this->assertStringContainsString('9.9.9', $html);
         $this->assertStringNotContainsString('9.9.9', implode(' ', array_column(service_status::notices(false), 'html')));
 
-        // Trial over: error notice; administrators get the plans page of the dashboard.
+        // Trial over: error notice with the status only, without links to buy a plan.
         service_status::save((object) ['trial' => (object) ['ends_at' => time() - DAYSECS]]);
         $this->assertTrue(service_status::trial_expired());
         $admin = service_status::notices(true);
         $this->assertSame('error', $admin[0]['type']);
-        $this->assertStringContainsString('https://api.example.test/pagos', $admin[0]['html']);
+        $this->assertStringNotContainsString('<a ', $admin[0]['html']);
+        $this->assertStringNotContainsString('http', $admin[0]['html']);
         $teacher = service_status::notices(false)[0]['html'];
         $this->assertStringContainsString(get_string('notice_askadmin', 'quizaccess_qawana'), $teacher);
     }

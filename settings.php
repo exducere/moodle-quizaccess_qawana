@@ -144,21 +144,23 @@ if ($hassiteconfig) {
             0
         ));
     }
-    $objects = [];
-    foreach ($policy::OBJECTS as $o) {
-        $objects[$o] = get_string('policy_object_' . $o, 'quizaccess_qawana');
+    foreach ($policy::LISTS as $key => $list) {
+        $options = [];
+        foreach ($list['options'] as $o) {
+            $options[$o] = get_string($list['string'] . $o, 'quizaccess_qawana');
+        }
+        $settings->add(new admin_setting_configmulticheckbox(
+            'quizaccess_qawana/policy_' . $key,
+            get_string('policy_' . $key, 'quizaccess_qawana'),
+            get_string('policy_' . $key . '_help', 'quizaccess_qawana'),
+            array_fill_keys($standard[$key], 1),
+            $options
+        ));
+        $settings->add(new admin_setting_configcheckbox(
+            'quizaccess_qawana/policy_' . $key . '_locked',
+            get_string('policy_lock', 'quizaccess_qawana', get_string('policy_' . $key, 'quizaccess_qawana')),
+            get_string('policy_lock_desc', 'quizaccess_qawana'),
+            0
+        ));
     }
-    $settings->add(new admin_setting_configmulticheckbox(
-        'quizaccess_qawana/policy_allowed_objects',
-        get_string('policy_allowed_objects', 'quizaccess_qawana'),
-        get_string('policy_allowed_objects_help', 'quizaccess_qawana'),
-        [],
-        $objects
-    ));
-    $settings->add(new admin_setting_configcheckbox(
-        'quizaccess_qawana/policy_allowed_objects_locked',
-        get_string('policy_lock', 'quizaccess_qawana', get_string('policy_allowed_objects', 'quizaccess_qawana')),
-        get_string('policy_lock_desc', 'quizaccess_qawana'),
-        0
-    ));
 }

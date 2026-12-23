@@ -21,6 +21,7 @@ use core_external\external_function_parameters;
 use core_external\external_multiple_structure;
 use core_external\external_single_structure;
 use core_external\external_value;
+use quizaccess_qawana\local\directory;
 use quizaccess_qawana\local\launcher;
 
 defined('MOODLE_INTERNAL') || die();
@@ -60,11 +61,12 @@ class get_exams extends external_api {
         $contextid = $exams ? \context_course::instance($exams[0]['courseid'])->id
             : (int) $DB->get_field('external_tokens', 'contextid', ['token' => $token]);
         self::validate_context($contextid ? \context::instance_by_id($contextid) : \context_system::instance());
-        // Pre-exam summary: student's first name, last name and email.
+        // Pre-exam summary: student's first name, last name and, unless the administrator
+        // turned off "Send username and email", the email (the app shows a dash without it).
         $student = [
             'firstname' => (string) $USER->firstname,
             'lastname' => (string) $USER->lastname,
-            'email' => (string) $USER->email,
+            'email' => directory::enabled() ? (string) $USER->email : '',
         ];
         return ['exams' => $exams, 'student' => $student];
     }

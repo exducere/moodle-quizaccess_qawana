@@ -61,12 +61,16 @@ class deliver_support_replies extends \core\task\scheduled_task {
      * Sends one reply as a Moodle message.
      *
      * @param \stdClass $n id, moodle_user_id, numero, respuesta, estado, lang
-     * @return bool true when it was sent or can never be sent (deleted user).
+     * @return bool true when it was sent or can never be sent (deleted user, or someone who does not use Qawana).
      */
     public static function deliver(\stdClass $n): bool {
         global $DB;
         $user = $DB->get_record('user', ['id' => (int) $n->moodle_user_id, 'deleted' => 0]);
         if (!$user) {
+            return true;
+        }
+        // The id comes from outside: only people who use Qawana on this site can get a message.
+        if (!\quizaccess_qawana\local\directory::can_receive_support((int) $user->id)) {
             return true;
         }
         $reply = trim((string) ($n->respuesta ?? ''));

@@ -181,38 +181,53 @@ class quizaccess_qawana extends access_rule_base {
         $mform->setDefault('qawanaprofile', $saved['profile']);
         $hide('qawanaprofile');
 
-        // Allowed objects: from the profile or chosen one by one (never the phone).
-        $objects = function () use ($add, $mform, $policy, $locked, $saved, $hide) {
-            $label = get_string('policy_allowed_objects', 'quizaccess_qawana');
-            if (array_key_exists('allowed_objects', $locked)) {
+        // Monitor only: what needs a camera or a microphone does not apply and is not shown.
+        $monitor = function (string $name) use ($mform) {
+            $mform->hideIf($name, 'qawanaprofile', 'eq', 'monitor');
+        };
+
+        // Several choices (allowed objects, instructions): from the profile or chosen one by one.
+        $list = function (string $key) use ($add, $mform, $policy, $locked, $saved, $hide, $monitor) {
+            $list = $policy::LISTS[$key];
+            $mode = $list['mode'];
+            $label = get_string('policy_' . $key, 'quizaccess_qawana');
+            if (in_array($key, $policy::MONITOR_HIDDEN, true)) {
+                $monitor($mode);
+            }
+            if (array_key_exists($key, $locked)) {
                 $add($mform->createElement(
                     'static',
-                    'qawanap_objects_mode',
+                    $mode,
                     $label,
-                    s($policy::value_label('allowed_objects', $locked['allowed_objects'])) . ' · ' .
+                    s($policy::value_label($key, $locked[$key])) . ' · ' .
                     html_writer::span(get_string('policy_locked', 'quizaccess_qawana'), 'text-muted')
                 ));
-                $hide('qawanap_objects_mode');
-            } else {
-                $add($mform->createElement('select', 'qawanap_objects_mode', $label, [
-                    '' => get_string('policy_fromprofile', 'quizaccess_qawana'),
-                    'custom' => get_string('policy_objects_custom', 'quizaccess_qawana'),
-                ]));
-                $mform->addHelpButton('qawanap_objects_mode', 'policy_allowed_objects', 'quizaccess_qawana');
-                $custom = array_key_exists('allowed_objects', $saved['overrides']);
-                $mform->setDefault('qawanap_objects_mode', $custom ? 'custom' : '');
-                $hide('qawanap_objects_mode');
-                foreach ($policy::OBJECTS as $o) {
-                    $name = 'qawanap_obj_' . $o;
-                    $add($mform->createElement('advcheckbox', $name, '', get_string('policy_object_' . $o, 'quizaccess_qawana')));
-                    $mform->setDefault($name, $custom && in_array($o, $saved['overrides']['allowed_objects'], true) ? 1 : 0);
-                    $mform->hideIf($name, 'qawanap_objects_mode', 'neq', 'custom');
-                    $hide($name);
+                $hide($mode);
+                return;
+            }
+            $add($mform->createElement('select', $mode, $label, [
+                '' => get_string('policy_fromprofile', 'quizaccess_qawana'),
+                'custom' => get_string($list['custom'], 'quizaccess_qawana'),
+            ]));
+            $mform->addHelpButton($mode, 'policy_' . $key, 'quizaccess_qawana');
+            $custom = array_key_exists($key, $saved['overrides']);
+            $mform->setDefault($mode, $custom ? 'custom' : '');
+            $hide($mode);
+            // Until the teacher chooses, the boxes show what the profile uses.
+            $checked = $custom ? $saved['overrides'][$key] : $policy::profile_values($saved['profile'])[$key];
+            foreach ($list['options'] as $o) {
+                $name = $list['field'] . $o;
+                $add($mform->createElement('advcheckbox', $name, '', get_string($list['string'] . $o, 'quizaccess_qawana')));
+                $mform->setDefault($name, in_array($o, $checked, true) ? 1 : 0);
+                $mform->hideIf($name, $mode, 'neq', 'custom');
+                $hide($name);
+                if ($key !== 'instructions' || !in_array($o, $policy::MONITOR_INSTRUCTIONS, true)) {
+                    $monitor($name);
                 }
             }
         };
 
-        // By section (People and voice, Environment, Identity, Computer and internet, During the exam).
+        // By section (Before the exam, People and voice, Environment, Identity, Computer and internet, During the exam).
         foreach ($policy::groups() as $group => $keys) {
             $add($mform->createElement(
                 'static',
@@ -221,9 +236,12 @@ class quizaccess_qawana extends access_rule_base {
                 html_writer::tag('h5', get_string('policy_group_' . $group, 'quizaccess_qawana'), ['class' => 'mt-3 mb-0'])
             ));
             $hide('qawanapgroup_' . $group);
+            if (!array_diff($keys, $policy::MONITOR_HIDDEN)) {
+                $monitor('qawanapgroup_' . $group);
+            }
             foreach ($keys as $key) {
-                if ($key === 'allowed_objects') {
-                    $objects();
+                if (isset($policy::LISTS[$key])) {
+                    $list($key);
                     continue;
                 }
                 $name = 'qawanap_' . $key;
@@ -247,11 +265,15 @@ class quizaccess_qawana extends access_rule_base {
                         $v = $saved['overrides'][$key];
                         $mform->setDefault($name, is_bool($v) ? (int) $v : $v);
                     }
-                    if (in_array($key, ['space_photos', 'second_camera'], true)) {
+                    if (in_array($key, ['space_photos', 'second_camera', 'recording', 'incidents'], true)) {
                         $mform->addHelpButton($name, 'policy_' . $key, 'quizaccess_qawana');
                     }
                 }
                 $hide($name);
+                // The recording is also fixed with that profile (the exam screen).
+                if ($key === 'recording' || in_array($key, $policy::MONITOR_HIDDEN, true)) {
+                    $monitor($name);
+                }
             }
         }
     }
@@ -272,11 +294,13 @@ class quizaccess_qawana extends access_rule_base {
                 $overrides[$key] = $quiz->$field;
             }
         }
-        if (($quiz->qawanap_objects_mode ?? '') === 'custom') {
-            $overrides['allowed_objects'] = array_values(array_filter(
-                $policy::OBJECTS,
-                fn($o) => !empty($quiz->{'qawanap_obj_' . $o})
-            ));
+        foreach ($policy::LISTS as $key => $list) {
+            if (($quiz->{$list['mode']} ?? '') === 'custom') {
+                $overrides[$key] = array_values(array_filter(
+                    $list['options'],
+                    fn($o) => !empty($quiz->{$list['field'] . $o})
+                ));
+            }
         }
         return $policy::encode($profile, $overrides);
     }
@@ -407,6 +431,11 @@ class quizaccess_qawana extends access_rule_base {
         // Students: Qawana cannot be used on this site now (no plan, licence not active...).
         $blocked = $staff ? null : \quizaccess_qawana\local\service_status::student_block();
 
+        // Exams with the "Monitor only" profile use neither the camera nor the biometric check.
+        $camera = \quizaccess_qawana\local\policy::uses_camera(
+            \quizaccess_qawana\local\policy::effective($this->quizobj->get_quiz()->qawanapolicy ?? null)
+        );
+
         // A single branded panel: status (and profile, for teachers), buttons and the preview note.
         $status = get_string($blocked ? 'quizpanel_unavailable' : 'quizpanel_status', 'quizaccess_qawana');
         if ($staff || $preview) {
@@ -443,7 +472,10 @@ class quizaccess_qawana extends access_rule_base {
         }
         if ($staff || $preview) {
             // Students already see "taken in the app" in the access message; this is only for teachers.
-            $body .= html_writer::div(get_string('quizpanel_app', 'quizaccess_qawana'), 'qawana-quizpanel-text');
+            $body .= html_writer::div(
+                get_string($camera ? 'quizpanel_app' : 'quizpanel_app_monitor', 'quizaccess_qawana'),
+                'qawana-quizpanel-text'
+            );
         }
         $actions = '';
         if ($staff) {
@@ -469,7 +501,7 @@ class quizaccess_qawana extends access_rule_base {
         if ($preview) {
             $body .= html_writer::div(get_string('previewbutton_help', 'quizaccess_qawana'), 'qawana-quizpanel-note');
         }
-        if (!$staff && !$blocked) {
+        if (!$staff && !$blocked && $camera) {
             // Students: they can register their biometrics (face and ID document) early with their phone.
             $back = new moodle_url('/mod/quiz/view.php', ['id' => $this->quizobj->get_cmid()]);
             $body .= html_writer::link(
