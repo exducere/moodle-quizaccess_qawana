@@ -60,7 +60,7 @@
         {{/milestone}}
         {{#steps}}
         <li class="qawana-timeline-group qawana-timeline-steps">
-            <ul class="qawana-timeline-branches">{{#branches}}{{> quizaccess_qawana/timeline_branch }}{{/branches}}</ul>
+            <ul class="qawana-timeline-branches">{{#branches}}<li class="qawana-tone-{{tone}}">{{> quizaccess_qawana/timeline_branch }}</li>{{/branches}}</ul>
         </li>
         {{/steps}}
         {{#question}}
@@ -72,7 +72,7 @@
                     {{#status}}<span class="qawana-timeline-chipstate is-{{class}}">{{text}}</span>{{/status}}
                     <span class="qawana-timeline-summary">{{summary}}</span>
                 </summary>
-                <ul class="qawana-timeline-branches">{{#branches}}{{> quizaccess_qawana/timeline_branch }}{{/branches}}</ul>
+                <ul class="qawana-timeline-branches">{{#branches}}<li class="qawana-tone-{{tone}}">{{> quizaccess_qawana/timeline_branch }}</li>{{/branches}}</ul>
             </details>
         </li>
         {{/question}}

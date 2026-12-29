@@ -66,6 +66,8 @@ final class abandoned_test extends \advanced_testcase {
         $attempt = quiz_create_attempt($quizobj, 1, false, $this->start, false, $student->id);
         quiz_start_new_attempt($quizobj, $quba, $attempt, 1, $this->start);
         quiz_attempt_save_started($quizobj, $quba, $attempt);
+        // Moodle 5.x writes the real time here, which may already be the next second.
+        $DB->set_field('quiz_attempts', 'timestart', $this->start, ['id' => $attempt->id]);
         quiz_attempt::create($attempt->id)->process_submitted_actions($this->start, false, [1 => ['answer' => 1]]);
         $this->launch($attempt, 'exs_1', $this->start - 60);
         return $this->attempt($attempt->id);
