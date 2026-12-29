@@ -22,6 +22,71 @@
  */
 
 /**
+ * Audio of a question: it is downloaded when a button is pressed, and whole, so any browser can move through it
+ * (the recordings of the app do not always say how long they last).
+ *
+ * @param {HTMLElement} box
+ */
+const initAudio = (box) => {
+    const player = box.querySelector('audio');
+    const buttons = [...box.querySelectorAll('[data-qawana-listen]')];
+    let from = 0;
+    const state = (name) => {
+        box.querySelectorAll('[data-qawana-audiostate]').forEach((text) => {
+            text.hidden = text.dataset.qawanaAudiostate !== name;
+        });
+        buttons.forEach((button) => {
+            button.disabled = name === 'loading';
+        });
+    };
+    const play = () => {
+        player.currentTime = from;
+        // If the browser does not allow it, the player still has its own button.
+        player.play().catch(() => null);
+    };
+    const failed = () => {
+        player.hidden = true;
+        player.removeAttribute('src');
+        state('failed');
+    };
+    player.addEventListener('loadedmetadata', () => {
+        if (Number.isFinite(player.duration)) {
+            play();
+            return;
+        }
+        // Going to the end makes the browser work out the length.
+        player.addEventListener('durationchange', play, {once: true});
+        player.currentTime = 1e7;
+    });
+    player.addEventListener('error', () => {
+        if (player.hasAttribute('src')) {
+            failed();
+        }
+    });
+    buttons.forEach((button) => button.addEventListener('click', async() => {
+        from = Number(button.dataset.qawanaListen);
+        if (player.hasAttribute('src')) {
+            play();
+            return;
+        }
+        state('loading');
+        try {
+            const response = await fetch(box.dataset.qawanaAudio);
+            const file = await response.blob();
+            // An expired session answers with the login page.
+            if (!response.ok || !/^(audio|video)\//.test(file.type)) {
+                throw new Error(String(response.status));
+            }
+            player.src = URL.createObjectURL(file);
+            player.hidden = false;
+            state('');
+        } catch (e) {
+            failed();
+        }
+    }));
+};
+
+/**
  * Opens each dialog from its button and requires details that are not only spaces.
  */
 export const init = () => {
@@ -64,6 +129,7 @@ export const init = () => {
             sync();
         }));
     });
+    document.querySelectorAll('[data-qawana-audio]').forEach(initAudio);
     // A missing photo (for example, a side of the room that was not taken) leaves no gap.
     document.querySelectorAll('.qawana-timeline-photo img').forEach((img) => {
         const hide = () => {

@@ -66,11 +66,13 @@ try {
     $incidents = $row ? $report->incidents($row->sessions) : [];
     $events = $row ? $report->timeline($row->sessions) : [];
     $openedat = $row ? $report->opened_at($row->sessions, $events) : null;
+    $hasrecording = $row && $report->exam_recording($row->sessions);
 } catch (moodle_exception $e) {
     $error = $e->getMessage();
     $incidents = [];
     $events = [];
     $openedat = null;
+    $hasrecording = false;
 }
 
 // Attempt without Qawana sessions (or the service did not answer): still shown so it can be annulled.
@@ -93,7 +95,8 @@ $timeline = (new timeline_view(
     $cmid,
     $recattemptid,
     has_capability(quizaccess_qawana\local\recordings::capability('view'), $context),
-    $canignore
+    $canignore,
+    $hasrecording
 ))->export($events, $openedat);
 $serious = count(array_filter($events, fn($e) => $e->incident && ui::event_level($e->severity) === 'serious'));
 $minor = count(array_filter($events, fn($e) => $e->incident)) - $serious;

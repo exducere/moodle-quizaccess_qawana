@@ -217,14 +217,14 @@ class api_client {
     }
 
     /**
-     * Evidence image (JPEG) stored by the service.
+     * Evidence stored by the service: a photo (JPEG) or the audio of a question (MP4 or WebM).
      *
      * @param string $evidenceid
-     * @return string JPEG bytes
+     * @return string bytes of the file
      */
     public function get_evidence(string $evidenceid): string {
         [$status, $raw] = $this->send('GET', '/v1/evidence/' . rawurlencode($evidenceid), null, true, 30);
-        if ($status !== 200 || strncmp($raw, "\xFF\xD8", 2) !== 0) {
+        if ($status !== 200 || evidence_store::extension($raw) === null) {
             throw new \moodle_exception('evidencenotfound', 'quizaccess_qawana');
         }
         return $raw;

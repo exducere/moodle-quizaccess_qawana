@@ -92,7 +92,7 @@ class report {
      * One row per attempt with a Qawana session (and one per session without an attempt).
      *
      * @return \stdClass[] attemptid, attempt, user, sessions, incident_count, serious, minor, types,
-     *     evidence_count, risk, time, annul
+     *     evidence_count, risk, time, annul, reviewed (marked as reviewed in the Qawana dashboard)
      */
     public function rows(): array {
         global $DB;
@@ -122,6 +122,7 @@ class report {
                     'minor' => 0,
                     'types' => [],
                     'evidence_count' => 0,
+                    'reviewed' => false,
                     'time' => $attempt ? (int) $attempt->timestart : (int) ($s->first_event_at ?? $s->created_at),
                     'annul' => $attempt ? ($active[$attempt->id] ?? null) : null,
                     // Teacher preview: shown, but not counted in totals and cannot be annulled.
@@ -130,6 +131,7 @@ class report {
             }
             $row = $rows[$key];
             $row->preview = $row->preview || !empty($s->preview);
+            $row->reviewed = $row->reviewed || !empty($s->reviewed_at);
             $row->sessions[] = $s;
             $row->incident_count += (int) $s->incident_count;
             $row->serious += (int) $s->serious;
@@ -378,8 +380,9 @@ class report {
      * @param \stdClass[] $sessions
      * @return \stdClass[] session_id, type, severity, occurred_at, received_at (server time), details, status,
      *     matched, incident (bool), camera, screen, highlight, captures (evidence ids of an answer backup capture, null
-     *     if not uploaded yet), pending, missing, order (arrival), ordinal (position among the events of the session
-     *     with the same type and time, which is how the service identifies them), resolved (object or null)
+     *     if not uploaded yet), audio (rows of {@see audio()}), pending, missing,
+     *     order (arrival), ordinal (position among the events of the session
+     *     with the same type and time, which is how the service identifies them), resolved and review (object or null)
      */
     public function timeline(array $sessions): array {
         $out = [];
@@ -428,16 +431,47 @@ class report {
                     'screen' => $screen,
                     'highlight' => $highlight,
                     'captures' => $captures,
+                    'audio' => self::audio($rep->audio ?? [], $e),
                     'pending' => $pending && !$camera && !$screen,
                     'missing' => !empty($e->details->evidence_missing),
                     'order' => count($out),
                     'ordinal' => $same[$key],
                     'resolved' => $e->resolved ?? null,
+                    'review' => $e->review ?? null,
                 ];
             }
         }
         // Events of the same second stay as they arrived (sorting is not stable before PHP 8).
         usort($out, fn($a, $b) => [$a->occurred_at, $a->order] <=> [$b->occurred_at, $b->order]);
+        return $out;
+    }
+
+    /**
+     * Audio of the question where an incident was heard. Usually one; two if the warning came just after
+     * changing question.
+     *
+     * @param \stdClass[] $clips audio of the session, from the service (0.15.0)
+     * @param \stdClass $event
+     * @return \stdClass[] id (null if not uploaded yet), question, part (null if whole), duration and offset of
+     *     the incident in milliseconds
+     */
+    private static function audio(array $clips, \stdClass $event): array {
+        $out = [];
+        foreach ($clips as $clip) {
+            foreach ($clip->incidents ?? [] as $i) {
+                if (($i->type ?? '') !== ($event->type ?? '') || ($i->occurred_at ?? 0) !== ($event->occurred_at ?? 0)) {
+                    continue;
+                }
+                $out[] = (object) [
+                    'id' => empty($clip->uploaded) ? null : (string) $clip->evidence_id,
+                    'question' => (int) ($clip->question ?? 0),
+                    'part' => isset($clip->part) ? (int) $clip->part : null,
+                    'duration' => (int) ($clip->duration_ms ?? 0),
+                    'offset' => max(0, (int) ($i->offset_ms ?? 0)),
+                ];
+                break;
+            }
+        }
         return $out;
     }
 
@@ -456,5 +490,31 @@ class report {
         }
         $times = array_filter($times);
         return $times ? min($times) : null;
+    }
+
+    /**
+     * Whether the exam video is kept by the recordings service. Without that data (older services), whether
+     * the app said that it was created, within the days it is kept.
+     *
+     * @param \stdClass[] $sessions
+     * @return bool
+     */
+    public function exam_recording(array $sessions): bool {
+        foreach ($sessions as $s) {
+            $rep = $this->session_report($s->session_id);
+            if (isset($rep->exam_recording)) {
+                if ($rep->exam_recording) {
+                    return true;
+                }
+                continue;
+            }
+            foreach ($rep->events ?? [] as $e) {
+                $created = ($e->type ?? '') === 'recording_started' && !empty($e->details->cloud);
+                if ($created && time() < $e->occurred_at + recordings::DESKTOP_RETENTION_DAYS * DAYSECS) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 }

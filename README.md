@@ -38,7 +38,9 @@ Inside Moodle the plugin adds:
   log events.
 - Optional **side recording** from the student's phone (second camera), watched or downloaded
   from the report according to capabilities, and a *Qawana reviewer* role.
-- A copy of every evidence photo in the Moodle file storage, next to the attempt.
+- **Listen to the incident**: when voice or loud noise is detected, the timeline plays the audio of that question,
+  starting a few seconds before.
+- A copy of every evidence photo and audio clip in the Moodle file storage, next to the attempt.
 
 ## Requirements and paid service
 
@@ -100,7 +102,7 @@ Described in the privacy provider (`classes/privacy/provider.php`). In short:
 - Stored by the Qawana recordings service for 30 days with the *Lab* profile (whole exam with camera
   and microphone) or the *Monitor only* profile (exam screen, without audio).
 - Stored in Moodle: launches (a few hours), the review of each attempt, the annulment history
-  and a copy of the evidence photos. All of it is exported and deleted through the Privacy API.
+  and a copy of the evidence photos and audio. All of it is exported and deleted through the Privacy API.
 
 ## Capabilities
 

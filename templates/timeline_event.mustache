@@ -17,15 +17,18 @@
 {{!
     @template quizaccess_qawana/timeline_event
 
-    Name, notes and photos of an event of the timeline.
+    Name, notes, photos and audio of an event of the timeline.
 
     Example context (json):
     {
         "name": "Face cut off", "serious": true, "notes": ["Qawana was not in the foreground"], "hasphotos": true,
         "photos": [{"url": "#", "label": "Camera"}, {"url": "#", "label": "Screen"}],
+        "audios": [{"title": "Audio of question 2", "detail": "0:45 · incident at 0:20", "url": "#", "from": 15, "whole": true}],
         "capture": {"url": "#", "caption": "Answer changed"}, "hasearlier": false,
         "anchor": "qawana-event-1", "ignorable": {"session": "exs_1", "type": "face_covered", "occurredat": 1798040000,
-            "ordinal": 0, "label": "Face covered"}, "ignored": false
+            "ordinal": 0, "label": "Face covered"}, "ignored": false,
+        "review": {"title": "Confirmed in the Qawana review · 2 December, 23:45", "note": "Somebody behind", "marks": "another person",
+            "url": "#", "boxes": [{"style": "left:80%;top:80%;width:10%;height:20%"}]}
     }
 }}
 {{#name}}<div class="qawana-timeline-name{{#serious}} is-serious{{/serious}}">{{name}}</div>{{/name}}
@@ -41,6 +44,20 @@
     {{/photos}}
 </div>
 {{/hasphotos}}
+{{#audios}}
+<div class="qawana-timeline-audio"{{#url}} data-qawana-audio="{{url}}"{{/url}}>
+    <div><strong>{{title}}</strong> <span>· {{detail}}</span></div>
+    {{#url}}
+    <audio controls hidden aria-label="{{title}}"></audio>
+    <div class="qawana-timeline-audiobuttons">
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-qawana-listen="{{from}}">{{#str}} timelineaudiolisten, quizaccess_qawana {{/str}}</button>
+        {{#whole}}<button type="button" class="btn btn-sm btn-link" data-qawana-listen="0">{{#str}} timelineaudiostart, quizaccess_qawana {{/str}}</button>{{/whole}}
+    </div>
+    <div class="qawana-timeline-sub" role="status"><span data-qawana-audiostate="loading" hidden>{{#str}} timelineaudioloading, quizaccess_qawana {{/str}}</span><span data-qawana-audiostate="failed" hidden>{{#str}} timelineaudiofailed, quizaccess_qawana {{/str}}</span></div>
+    {{/url}}
+    {{^url}}<div class="qawana-timeline-sub">{{#str}} timelineaudiopending, quizaccess_qawana {{/str}}</div>{{/url}}
+</div>
+{{/audios}}
 {{#capture}}
 <div class="qawana-timeline-photos">{{> quizaccess_qawana/timeline_capture }}</div>
 {{/capture}}
@@ -50,4 +67,16 @@
     <div class="qawana-timeline-photos">{{#earlier}}{{> quizaccess_qawana/timeline_capture }}{{/earlier}}</div>
 </details>
 {{/hasearlier}}
+{{#review}}
+<div class="qawana-timeline-review">
+    <div class="qawana-timeline-sub">{{title}}</div>
+    {{#note}}<p>{{note}}</p>{{/note}}
+    {{#url}}
+    <a class="qawana-timeline-marked" href="{{url}}" target="_blank" rel="noopener">
+        <span class="qawana-timeline-markedphoto"><img src="{{url}}" alt="{{marks}}" loading="lazy">{{#boxes}}<i style="{{style}}"></i>{{/boxes}}</span>
+    </a>
+    {{/url}}
+    {{#marks}}<div class="qawana-timeline-sub">{{#str}} reviewmarked, quizaccess_qawana {{/str}}: {{marks}}</div>{{/marks}}
+</div>
+{{/review}}
 {{> quizaccess_qawana/timeline_ignore }}

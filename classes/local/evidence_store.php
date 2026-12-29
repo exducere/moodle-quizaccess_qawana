@@ -17,9 +17,9 @@
 namespace quizaccess_qawana\local;
 
 /**
- * Moodle copy of the Qawana evidence photos.
+ * Moodle copy of the Qawana evidence: photos and, since 0.15.0, the audio of the questions with voice or noise.
  *
- * Each photo uploaded to the service is also stored in the Moodle file storage
+ * Each file uploaded to the service is also stored in the Moodle file storage
  * (component quizaccess_qawana, area "evidence", quiz context, itemid = attempt id),
  * so the institution keeps the evidence next to the attempt even if the service
  * deletes it or is unavailable.
@@ -35,18 +35,38 @@ class evidence_store {
     /** @var string File area. */
     const AREA = 'evidence';
 
+    /** @var string[] What the service keeps: extension => MIME type. The app records audio as MP4 or WebM. */
+    const TYPES = ['jpg' => 'image/jpeg', 'm4a' => 'audio/mp4', 'webm' => 'audio/webm'];
+
     /**
-     * File name of an evidence photo.
+     * Extension of an evidence file, from its first bytes.
      *
-     * @param string $evidenceid
-     * @return string
+     * @param string $bytes
+     * @return string|null null if it is none of the expected formats
      */
-    public static function filename(string $evidenceid): string {
-        return clean_param($evidenceid, PARAM_ALPHANUMEXT) . '.jpg';
+    public static function extension(string $bytes): ?string {
+        if (strncmp($bytes, "\xFF\xD8", 2) === 0) {
+            return 'jpg';
+        }
+        if (substr($bytes, 4, 4) === 'ftyp') {
+            return 'm4a';
+        }
+        return strncmp($bytes, "\x1A\x45\xDF\xA3", 4) === 0 ? 'webm' : null;
     }
 
     /**
-     * The photo stored in Moodle, or null.
+     * File name of an evidence file.
+     *
+     * @param string $evidenceid
+     * @param string $extension key of {@see TYPES}
+     * @return string
+     */
+    public static function filename(string $evidenceid, string $extension = 'jpg'): string {
+        return clean_param($evidenceid, PARAM_ALPHANUMEXT) . '.' . $extension;
+    }
+
+    /**
+     * The photo or audio stored in Moodle, or null.
      *
      * @param \context $context quiz context
      * @param int $attemptid
@@ -54,19 +74,24 @@ class evidence_store {
      * @return \stored_file|null
      */
     public static function get(\context $context, int $attemptid, string $evidenceid): ?\stored_file {
-        $file = get_file_storage()->get_file(
-            $context->id,
-            self::COMPONENT,
-            self::AREA,
-            $attemptid,
-            '/',
-            self::filename($evidenceid)
-        );
-        return $file ?: null;
+        foreach (array_keys(self::TYPES) as $extension) {
+            $file = get_file_storage()->get_file(
+                $context->id,
+                self::COMPONENT,
+                self::AREA,
+                $attemptid,
+                '/',
+                self::filename($evidenceid, $extension)
+            );
+            if ($file) {
+                return $file;
+            }
+        }
+        return null;
     }
 
     /**
-     * The photo stored in Moodle; if it is not there yet, downloads it from the service and stores it.
+     * The photo or audio stored in Moodle; if it is not there yet, downloads it from the service and stores it.
      *
      * @param \context $context
      * @param \stdClass $attempt row from quiz_attempts
@@ -80,6 +105,7 @@ class evidence_store {
             return $file;
         }
         $bytes = $client->get_evidence($evidenceid);
+        $extension = self::extension($bytes) ?? 'jpg';
         try {
             return get_file_storage()->create_file_from_string([
                 'contextid' => $context->id,
@@ -87,9 +113,9 @@ class evidence_store {
                 'filearea' => self::AREA,
                 'itemid' => (int) $attempt->id,
                 'filepath' => '/',
-                'filename' => self::filename($evidenceid),
+                'filename' => self::filename($evidenceid, $extension),
                 'userid' => (int) $attempt->userid,
-                'mimetype' => 'image/jpeg',
+                'mimetype' => self::TYPES[$extension],
             ], $bytes);
         } catch (\stored_file_creation_exception $e) {
             // Another request stored it at the same time.
@@ -102,25 +128,26 @@ class evidence_store {
     }
 
     /**
-     * How many photos of the attempt are stored in Moodle.
+     * How many photos of the attempt are stored in Moodle (the audio is not counted).
      *
      * @param \context $context
      * @param int $attemptid
      * @return int
      */
     public static function count(\context $context, int $attemptid): int {
-        return count(get_file_storage()->get_area_files(
+        $files = get_file_storage()->get_area_files(
             $context->id,
             self::COMPONENT,
             self::AREA,
             $attemptid,
             'filename',
             false
-        ));
+        );
+        return count(array_filter($files, fn($f) => pathinfo($f->get_filename(), PATHINFO_EXTENSION) === 'jpg'));
     }
 
     /**
-     * Deletes the photos of an attempt.
+     * Deletes the photos and the audio of an attempt.
      *
      * @param \context $context
      * @param int $attemptid

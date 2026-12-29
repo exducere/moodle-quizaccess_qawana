@@ -140,10 +140,11 @@ final class ignored_test extends \advanced_testcase {
             (new timeline_view(5, 77, false, $can))->export($events, null)
         );
         $with = $html(true);
-        // Only the first one can still be ignored; the one resolved in the dashboard is not shown as ignored.
+        // Only the first one can still be ignored; the one dismissed in the dashboard shows its reason.
         $this->assertSame(1, substr_count($with, 'data-qawana-ignore'));
         $this->assertStringContainsString('data-ordinal="0"', $with);
-        $this->assertSame(1, substr_count($with, 'qawana-timeline-ignored'));
+        $this->assertSame(2, substr_count($with, 'qawana-timeline-ignored'));
+        $this->assertStringContainsString(get_string('reviewdismissedbadge', 'quizaccess_qawana'), $with);
         $this->assertStringContainsString(fullname($teacher), $with);
         $this->assertStringContainsString('&lt;b&gt;Hair&lt;/b&gt;', $with);
         // Without the capability there is no button, but who ignored it is still shown.

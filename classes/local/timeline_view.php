@@ -33,17 +33,26 @@ class timeline_view {
         'liveness' => 'M12 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM5 19.5a7 7 0 0 1 14 0',
         'event' => 'M12 12v.1',
         'qawana' => 'M12 19.5a7.5 7.5 0 1 0 0-15 7.5 7.5 0 0 0 0 15zM14.5 14.5l5 5',
-        'video' => 'M3 5h18v14H3zM10 9l5 3-5 3z',
-        'cards' => 'M8 4h12v12H8zM4 8v12h12M11 8h6M11 12h4',
-        'phone' => 'M7 2h10v20H7zM11 18h2',
-        'photos' => 'M3 8h4l2-3h6l2 3h4v11H3zM12 16.5a3.3 3.3 0 1 0 0-6.6 3.3 3.3 0 0 0 0 6.6z',
-        'equipment' => 'M4 5h16v10H4zM2 19h20',
-        'glasses' => 'M6.5 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM17.5 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM10 12.3c1.2-1 '
-            . '2.8-1 4 0',
-        'noglasses' => 'M6.5 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM17.5 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM10 12.3c1.2'
-            . '-1 2.8-1 4 0M4 21 20 4',
-        'identity' => 'M10 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20a7 7 0 0 1 10.5-6M14.5 18l2.5 2.5 4.5-5',
-        'details' => 'M6 4.5h12V21H6zM9.5 3h5v3h-5zM9 13.5l2.2 2.2L15 11.5',
+        'video' => 'M9.5 19.5h-5a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2h15a2 2 0 0 1 2 2V9M2.5 8.8h19M6 8.8l3.4-4.3M11.6 8.8 15 4.5'
+            . 'M17 21.5a5.4 5.4 0 1 0 0-10.8 5.4 5.4 0 0 0 0 10.8zM15.6 14v4.2l3.4-2.1z',
+        'cards' => 'M6 2.5h10.5M4 6h14.5M9.5 20h-5a2 2 0 0 1-2-2v-6.5a2 2 0 0 1 2-2H12'
+            . 'M17 21.5a5.4 5.4 0 1 0 0-10.8 5.4 5.4 0 0 0 0 10.8zM17 13.7v4.8M14.6 16.1h4.8',
+        'phone' => 'M4 13.5V12a8 8 0 0 1 14-5.3M20 10.5c.3 3.2 0 6-.8 8.5M7.5 20.5c.7-2.6 1-5.3 1-8.2a3.5 3.5 '
+            . '0 0 1 7 0c0 3.2-.4 6-1.2 8.7M12 12.3c0 3.2-.4 6-1.3 8.7M4.5 17.5l.1-.5',
+        'photos' => 'M5 6.2h2.6l1.2-2a1.6 1.6 0 0 1 1.4-.8h3.6a1.6 1.6 0 0 1 1.4.8l1.2 2'
+            . 'H19a2.5 2.5 0 0 1 2.5 2.5v9A2.5 2.5 0 0 1 19 20.2H5 '
+            . 'a2.5 2.5 0 0 1-2.5-2.5v-9A2.5 2.5 0 0 1 5 6.2zM12 17.3a4.4 4.4 0 1 0 0-8.8 4.4 4.4 0 0 0 0 8.8z',
+        'equipment' => 'M5 2.8h14a2.5 2.5 0 0 1 2.5 2.5v9a2.5 2.5 0 0 1-2.5 2.5H5a2.5 2.5 0 0 1-2.5-2.5v-9A2.5 2.5 0 0 1 5 2.8z'
+            . 'M2.5 13h19M9.8 16.8l-.6 4.4M14.2 16.8l.6 4.4M6.5 21.2h11',
+        'glasses' => 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM4.8 8h5.6v4.6H4.8zM13.6 8h5.6v4.6h-5.6zM10.4 9.6'
+            . 'h3.2M8.5 16.6c2 1.7 5 1.7 7 0',
+        'noglasses' => 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM8.5 9.5v.8M15.5 9.5v.8M8 14.8c2.3 2.3 5.7 2.3 8 0',
+        'identity' => 'M2 7.5V4.5A2.5 2.5 0 0 1 4.5 2h3M16.5 2h3A2.5 2.5 0 0 1 22 4.5v3'
+            . 'M22 16.5v3a2.5 2.5 0 0 1-2.5 2.5h-3M7.5 22h-3A2.5 2.5 0 0 1 2 19.5v-3'
+            . 'M12 18.8a6.8 6.8 0 1 0 0-13.6 6.8 6.8 0 0 0 0 13.6zM9.7 10.4v.3M14.3 10.4v.3M9.3 13.8c1.4 1.9 4 1.9 5.4 0',
+        'details' => 'M8 2.5h8a2 2 0 0 1 2 2v9.5a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4.5a2 2 0 0 1 2-2zM9 9.4l2.2 2.2L15.2 6.8'
+            . 'M2 13v5.5a2.5 2.5 0 0 0 2.5 2.5h15a2.5 2.5 0 0 0 2.5-2.5V13',
+        'profile' => 'M12 3 5 5.8v5.4c0 4.6 3 7.9 7 9.8 4-1.9 7-5.2 7-9.8V5.8zM9 11.8l2.2 2.2L15 10',
         'exit' => 'M13 4H5v16h8M10 12h11M17 8l4 4-4 4',
         'microphone' => 'M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3zM6 11a6 6 0 0 0 12 0M12 17v4',
         'speakers' => 'M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11',
@@ -64,6 +73,9 @@ class timeline_view {
         'background' => 'M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 5',
     ];
 
+    /** @var string[] Drawings with a thinner line. */
+    const THIN = ['video', 'cards', 'phone', 'photos', 'equipment', 'glasses', 'noglasses', 'identity', 'details', 'profile'];
+
     /** @var string[] Icon of each event before the exam that is not an incident. */
     const STEP_ICONS = [
         'biometric_enrollment' => 'phone', 'biometric_review' => 'identity', 'environment_photos' => 'photos',
@@ -77,6 +89,9 @@ class timeline_view {
     /** @var array An event without the "Ignore incident" button. */
     const NOT_IGNORABLE = ['anchor' => false, 'ignorable' => false, 'ignored' => false];
 
+    /** @var int Seconds heard before an incident: the warning comes when the voice had already started. */
+    const AUDIO_BEFORE = 5;
+
     /** @var int */
     private int $cmid;
 
@@ -89,6 +104,9 @@ class timeline_view {
     /** @var bool */
     private bool $canignore;
 
+    /** @var bool */
+    private bool $hasrecording;
+
     /**
      * Constructor.
      *
@@ -96,12 +114,20 @@ class timeline_view {
      * @param int $attemptid 0 if the session has no attempt
      * @param bool $canviewrecording link each incident to its minute in the exam recording
      * @param bool $canignore show "Ignore incident" in each incident
+     * @param bool $hasrecording the exam video is kept: without it, its minute is not shown
      */
-    public function __construct(int $cmid, int $attemptid, bool $canviewrecording, bool $canignore = false) {
+    public function __construct(
+        int $cmid,
+        int $attemptid,
+        bool $canviewrecording,
+        bool $canignore = false,
+        bool $hasrecording = false
+    ) {
         $this->cmid = $cmid;
         $this->attemptid = $attemptid;
         $this->canviewrecording = $canviewrecording;
         $this->canignore = $canignore;
+        $this->hasrecording = $hasrecording;
     }
 
     /**
@@ -117,8 +143,13 @@ class timeline_view {
         }
         $groups = timeline::group($events);
         $items = [$this->milestone($openedat ?? $events[0]->occurred_at, 'qawana', self::str('timelineopened'))];
-        if ($groups->before) {
-            $items[] = ['steps' => ['branches' => array_map([$this, 'step'], timeline::steps($groups->before))]];
+        // A profile this version does not know is left out.
+        $steps = array_filter(
+            timeline::steps($groups->before, $events),
+            fn($s) => $s->step !== 'profile' || in_array($s->profile, policy::PROFILES, true)
+        );
+        if ($steps) {
+            $items[] = ['steps' => ['branches' => array_map([$this, 'step'], array_values($steps))]];
         }
         if ($groups->start) {
             $items[] = $this->milestone(
@@ -171,7 +202,8 @@ class timeline_view {
      */
     public static function icon(string $name): string {
         $name = isset(self::PATHS[$name]) ? $name : 'event';
-        $width = $name === 'event' ? 7 : 2.4;
+        // The steps before the exam have more detail: a thinner line.
+        $width = $name === 'event' ? 7 : (in_array($name, self::THIN, true) ? 1.6 : 2.4);
         return '<svg viewBox="0 0 24 24" fill="' . ($name === 'start' ? 'currentColor' : 'none') . '" stroke="currentColor" '
             . 'stroke-width="' . $width . '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
             . '<path d="' . self::PATHS[$name] . '"/></svg>';
@@ -323,9 +355,9 @@ class timeline_view {
 
         // The app only sends it when the exam video is uploaded (Lab, Monitor only).
         $videoat = $videourl = false;
-        if (isset($d->video_offset_ms) && is_numeric($d->video_offset_ms)) {
+        if ($this->hasrecording && isset($d->video_offset_ms) && is_numeric($d->video_offset_ms)) {
             $secs = max(0, (int) floor($d->video_offset_ms / 1000));
-            $videoat = self::str('timelinevideoat', sprintf('%d:%02d', intdiv($secs, 60), $secs % 60));
+            $videoat = self::str('timelinevideoat', self::clock($secs));
             if ($this->canviewrecording && $this->attemptid) {
                 $videourl = (new \moodle_url('/mod/quiz/accessrule/qawana/recording.php', [
                     'cmid' => $this->cmid, 'attemptid' => $this->attemptid, 'action' => 'view', 'source' => 'desktop',
@@ -345,7 +377,80 @@ class timeline_view {
             'videourl' => $videourl,
             'photos' => $photos,
             'hasphotos' => !empty($photos),
+            'audios' => $this->audios($ev),
+            'review' => $this->review($ev),
         ] + $this->ignoring($ev) + $this->captures([$ev]);
+    }
+
+    /**
+     * What the person who reviewed the incident in the Qawana dashboard marked and wrote, if they chose to
+     * show it in the report.
+     *
+     * @param \stdClass $ev
+     * @return array|false title, note, marks (names), url (camera photo, false without boxes) and boxes (style)
+     */
+    private function review(\stdClass $ev) {
+        $r = $ev->review ?? null;
+        $titles = ['correct' => 'reviewconfirmed', 'other' => 'reviewother', 'unclear' => 'reviewunclear'];
+        if (!$r || !isset($titles[$r->verdict ?? ''])) {
+            return false;
+        }
+        $names = $boxes = [];
+        foreach ((array) ($r->marks ?? []) as $mark) {
+            $key = 'reviewmark_' . clean_param($mark->kind ?? '', PARAM_ALPHANUMEXT);
+            if (!get_string_manager()->string_exists($key, 'quizaccess_qawana')) {
+                continue;
+            }
+            $names[] = self::str($key);
+            $box = $mark->box ?? null;
+            if (is_array($box) && count($box) === 4 && count(array_filter($box, 'is_numeric')) === 4) {
+                [$x, $y, $w, $h] = array_map(fn($n) => sprintf('%.1F%%', 100 * min(1, max(0, $n))), $box);
+                $boxes[] = ['style' => "left:$x;top:$y;width:$w;height:$h"];
+            }
+        }
+        $date = userdate((int) ($r->at ?? 0), get_string('strftimedatetimeshort', 'core_langconfig'));
+        return [
+            'title' => self::str($titles[$r->verdict], $date),
+            'note' => str_replace('*', '', (string) ($r->note ?? '')),
+            'marks' => implode(', ', $names),
+            'url' => $boxes && $ev->camera ? $this->evidence_url($ev->session_id, $ev->camera) : false,
+            'boxes' => $boxes,
+        ];
+    }
+
+    /**
+     * Minutes and seconds.
+     *
+     * @param int $secs
+     * @return string
+     */
+    private static function clock(int $secs): string {
+        return sprintf('%d:%02d', intdiv($secs, 60), $secs % 60);
+    }
+
+    /**
+     * Audio of the question where the incident was heard, as in the Qawana dashboard.
+     *
+     * @param \stdClass $ev
+     * @return array[] title, detail, url (false if not uploaded yet), from (second to start at), whole (offer
+     *     to listen from the start)
+     */
+    private function audios(\stdClass $ev): array {
+        $out = [];
+        foreach ($ev->audio ?? [] as $a) {
+            $at = intdiv($a->offset, 1000);
+            $from = max(0, $at - self::AUDIO_BEFORE);
+            $out[] = [
+                'title' => $a->part
+                    ? self::str('timelineaudiopart', (object) ['question' => $a->question, 'part' => $a->part])
+                    : self::str('timelineaudio', $a->question),
+                'detail' => self::clock((int) round($a->duration / 1000)) . ' · ' . self::str('timelineaudioat', self::clock($at)),
+                'url' => $a->id ? $this->evidence_url($ev->session_id, $a->id) : false,
+                'from' => $from,
+                'whole' => $from > 0,
+            ];
+        }
+        return $out;
     }
 
     /**
@@ -404,6 +509,10 @@ class timeline_view {
      * @return array
      */
     private function step(\stdClass $step): array {
+        if ($step->step === 'profile') {
+            $title = self::str('timelineprofile', self::str('policy_profile_' . $step->profile));
+            return ['icon' => self::icon('profile'), 'tone' => 'info', 'title' => $title] + self::times($step->time) + self::BRANCH;
+        }
         if (!$step->step) {
             $e = $step->event;
             $data = $this->event($e);

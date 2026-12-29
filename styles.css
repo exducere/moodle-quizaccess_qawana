@@ -584,6 +584,11 @@
     background: #dff1fa;
     color: #1f6f97;
 }
+.badge.qawana-badge-reviewed {
+    --bs-badge-color: #1e7a45;
+    background: #e5f4ea;
+    color: #1e7a45;
+}
 .qawana-badge-info {
     background: #dff1fa;
     color: #1f6f97;
@@ -915,8 +920,8 @@
     height: 2rem;
 }
 .qawana-timeline-steps .qawana-timeline-node svg {
-    width: 1.2rem;
-    height: 1.2rem;
+    width: 1.35rem;
+    height: 1.35rem;
 }
 .qawana-timeline-title {
     display: flex;
@@ -1090,9 +1095,67 @@
     white-space: pre-wrap;
     overflow-wrap: anywhere;
 }
+/* What the person who reviewed it in the Qawana dashboard marked on the whole photo. */
+.qawana-timeline-review {
+    max-width: 30rem;
+    margin-top: .55rem;
+    padding: .6rem .75rem;
+    border-radius: 8px;
+    background: #eaf5fc;
+    font-size: .9rem;
+}
+.qawana-timeline-review p {
+    margin: .25rem 0 .5rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.qawana-timeline-marked {
+    display: block;
+    max-width: 22rem;
+    margin: .35rem 0;
+}
+.qawana-timeline-markedphoto {
+    position: relative;
+    display: block;
+}
+.qawana-timeline-markedphoto img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: .35rem;
+}
+.qawana-timeline-markedphoto i {
+    position: absolute;
+    border: 3px solid #e5262b;
+    border-radius: 3px;
+}
 .qawana-dialog-subject {
     margin: 0;
     font-weight: 600;
+}
+.qawana-timeline-audio {
+    max-width: 34rem;
+    margin-top: .55rem;
+    padding: .6rem .75rem;
+    border: 1px solid #dfe6ec;
+    border-radius: .5rem;
+    background: #f3f6f9;
+    font-size: .85rem;
+}
+.qawana-timeline-audio audio {
+    display: block;
+    width: 100%;
+    height: 2.5rem;
+    margin-top: .5rem;
+}
+.qawana-timeline-audio audio[hidden] {
+    display: none;
+}
+.qawana-timeline-audiobuttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .4rem;
+    margin-top: .5rem;
 }
 .qawana-timeline-photos {
     display: flex;

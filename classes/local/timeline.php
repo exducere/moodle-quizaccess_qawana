@@ -271,15 +271,30 @@ class timeline {
      * for everything that holds back the equipment check or the verification photo, and another when done.
      * If it is repeated after being completed (the equipment changed, for example), it is a new step.
      *
+     * The Qawana profile goes under the confirmation of the exam details, and again only if it changed.
+     *
      * @param \stdClass[] $events the "before" events of {@see group()}
-     * @return \stdClass[] event (other events) or step, time, warnings (events) and done (event or null)
+     * @param \stdClass[] $all every event of the attempt, to find the profile if the confirmation does not have it
+     * @return \stdClass[] event (other events), step, time, warnings (events) and done (event or null), or
+     *     step "profile", time and profile
      */
-    public static function steps(array $events): array {
+    public static function steps(array $events, array $all = []): array {
         $out = $open = [];
+        $profile = null;
+        $addprofile = function (\stdClass $e) use (&$out, &$profile): void {
+            $new = $e->details->policy->profile ?? null;
+            if (is_string($new) && $new !== $profile) {
+                $profile = $new;
+                $out[] = (object) ['step' => 'profile', 'time' => $e->occurred_at, 'profile' => $new];
+            }
+        };
         foreach ($events as $e) {
             $step = self::step_of($e);
             if ($step === null) {
                 $out[] = (object) ['step' => null, 'event' => $e];
+                if ($e->type === 'exam_info_confirmed') {
+                    $addprofile($e);
+                }
                 continue;
             }
             if (empty($open[$step])) {
@@ -292,6 +307,12 @@ class timeline {
             } else {
                 $open[$step]->warnings[] = $e;
             }
+        }
+        foreach ($all as $e) {
+            if ($profile !== null) {
+                break;
+            }
+            $addprofile($e);
         }
         return $out;
     }

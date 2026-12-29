@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
- * Evidence image of an incident, only for users who can view the report of this quiz.
+ * Evidence photo of an incident or audio of its question, only for users who can view the report of this quiz.
  * The copy stored in Moodle is served; if it is not there yet, it is requested from the
  * Qawana service with the site credentials (which never reach the browser) and stored in Moodle.
  *
@@ -53,7 +53,8 @@ if (!$file) {
     // The session may belong to another student than the attempt: it is checked too.
     $rep = (new report($quizobj, $client))->visible_session_report($sessionid);
     $found = false;
-    foreach ($rep->evidence ?? [] as $ev) {
+    // The audio comes in its own list: versions before 0.15.0 treat everything in "evidence" as photos.
+    foreach (array_merge($rep->evidence ?? [], $rep->audio ?? []) as $ev) {
         if ($ev->evidence_id === $evidenceid && !empty($ev->uploaded)) {
             $found = true;
             break;
@@ -67,14 +68,15 @@ if (!$file) {
         $file = evidence_store::fetch($context, $attempt, $evidenceid, $client);
     } else {
         $bytes = $client->get_evidence($evidenceid);
-        header('Content-Type: image/jpeg');
+        $extension = evidence_store::extension($bytes) ?? 'jpg';
+        header('Content-Type: ' . evidence_store::TYPES[$extension]);
         header('Content-Length: ' . strlen($bytes));
         header('Cache-Control: private, max-age=3600');
         header('X-Content-Type-Options: nosniff');
-        header('Content-Disposition: inline; filename="qawana-' . $evidenceid . '.jpg"');
+        header('Content-Disposition: inline; filename="qawana-' . evidence_store::filename($evidenceid, $extension) . '"');
         echo $bytes;
         exit;
     }
 }
 
-send_stored_file($file, 3600, 0, false, ['filename' => 'qawana-' . $evidenceid . '.jpg', 'cacheability' => 'private']);
+send_stored_file($file, 3600, 0, false, ['filename' => 'qawana-' . $file->get_filename(), 'cacheability' => 'private']);

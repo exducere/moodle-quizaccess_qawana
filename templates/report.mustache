@@ -156,6 +156,7 @@
                     </td>
                     <td>
                         <span class="qawana-count qawana-count-{{level}}">{{count}}</span>
+                        {{#reviewed}}<span class="badge qawana-badge-reviewed">{{#str}} reviewedbadge, quizaccess_qawana {{/str}}</span>{{/reviewed}}
                         <div class="qawana-chips">
                             {{#chips}}<span class="qawana-chip">{{name}}{{#count}} ×{{count}}{{/count}}</span>{{/chips}}
                             {{#more}}<span class="qawana-chip qawana-chip-more">+{{more}}</span>{{/more}}

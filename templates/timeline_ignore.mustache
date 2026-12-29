@@ -17,12 +17,12 @@
 {{!
     @template quizaccess_qawana/timeline_ignore
 
-    "Ignore incident" button of an incident of the timeline or, if it was already ignored, who did it and why.
+    "Ignore incident" button of an incident of the timeline or, if it was already ignored or dismissed, who did it and why.
 
     Example context (json):
     {
         "anchor": "qawana-event-1", "ignorable": false,
-        "ignored": {"who": "Ignored by Ana Perez · 2 December, 23:45", "reason": "They fixed their hair"}
+        "ignored": {"badge": "Ignored", "who": "Ignored by Ana Perez · 2 December, 23:45", "reason": "They fixed their hair"}
     }
 }}
 {{#anchor}}
@@ -33,7 +33,7 @@
     {{/ignorable}}
     {{#ignored}}
     <details class="qawana-timeline-ignored">
-        <summary><span class="qawana-timeline-chipstate is-quiet">{{#str}} ignoredbadge, quizaccess_qawana {{/str}}</span> {{who}} <span class="qawana-timeline-reasonlink">{{#str}} viewreason, quizaccess_qawana {{/str}}</span></summary>
+        <summary><span class="qawana-timeline-chipstate is-quiet">{{badge}}</span> {{who}} <span class="qawana-timeline-reasonlink">{{#str}} viewreason, quizaccess_qawana {{/str}}</span></summary>
         <p>{{reason}}</p>
     </details>
     {{/ignored}}

@@ -104,17 +104,29 @@ class ignored {
     }
 
     /**
-     * Who ignored an incident, when and why; null if it was not ignored from Moodle.
+     * Why an incident no longer counts: ignored from Moodle, or dismissed by who reviewed it in the Qawana
+     * dashboard (the service does not send their name); null if it still counts.
      *
      * @param \stdClass|null $resolved "resolved" of the event, as sent by the service
-     * @return array|null who, reason (plain text)
+     * @return array|null badge, who, reason (plain text)
      */
     public static function describe(?\stdClass $resolved): ?array {
-        if (($resolved->source ?? '') !== 'moodle') {
+        $source = $resolved->source ?? '';
+        if ($source === 'dashboard') {
+            $date = userdate((int) ($resolved->at ?? 0), get_string('strftimedatetimeshort', 'core_langconfig'));
+            return [
+                'badge' => get_string('reviewdismissedbadge', 'quizaccess_qawana'),
+                'who' => get_string('reviewdismissed', 'quizaccess_qawana', $date),
+                // The dashboard allows bold and italics, marked with asterisks.
+                'reason' => str_replace('*', '', (string) ($resolved->note ?? '')),
+            ];
+        }
+        if ($source !== 'moodle') {
             return null;
         }
         $user = \core_user::get_user((int) ($resolved->moodle_user_id ?? 0));
         return [
+            'badge' => get_string('ignoredbadge', 'quizaccess_qawana'),
             'who' => get_string('ignoredby', 'quizaccess_qawana', (object) [
                 'name' => $user ? fullname($user) : '-',
                 'date' => userdate((int) ($resolved->at ?? 0), get_string('strftimedatetimeshort', 'core_langconfig')),

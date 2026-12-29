@@ -33,7 +33,7 @@ defined('MOODLE_INTERNAL') || die();
  *  - no incidents: the grade is released automatically;
  *  - incidents: the grade stays held until the teacher reviews it
  *    (or the attempt is annulled with grade 0 if configured so).
- * The same task copies the attempt's evidence photos into Moodle.
+ * The same task copies the attempt's evidence (photos and audio) into Moodle.
  *
  * @package    quizaccess_qawana
  * @copyright  2026 Exducere Online
@@ -285,11 +285,12 @@ class review {
             self::decide($quizobj, $attempt, $check->incidents);
         }
 
-        // Copy the photos into Moodle.
+        // Copy the photos and the audio into Moodle.
         $client = $report->client();
         $context = $quizobj->get_context();
         $total = 0;
         $pending = 0;
+        $audio = [];
         foreach ($row->sessions as $s) {
             $rep = $report->session_report($s->session_id, true);
             foreach ($rep->evidence ?? [] as $ev) {
@@ -300,6 +301,17 @@ class review {
                 $total++;
                 evidence_store::fetch($context, $attempt, (string) $ev->evidence_id, $client);
             }
+            // Audio of the questions with voice or noise: also copied, but not counted as photos.
+            foreach ($rep->audio ?? [] as $clip) {
+                if (empty($clip->uploaded)) {
+                    $pending++;
+                } else {
+                    $audio[] = (string) $clip->evidence_id;
+                }
+            }
+        }
+        foreach ($audio as $id) {
+            evidence_store::fetch($context, $attempt, $id, $client);
         }
         foreach ($report->incidents($row->sessions) as $inc) {
             if ($inc->pending) {

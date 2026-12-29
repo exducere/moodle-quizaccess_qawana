@@ -124,14 +124,14 @@ final class review_test extends \advanced_testcase {
             public function __construct() {
             }
             /**
-             * Returns a fake JPEG and counts the download.
+             * Returns a fake JPEG (or MP4 audio) and counts the download.
              *
              * @param string $evidenceid
              * @return string
              */
             public function get_evidence(string $evidenceid): string {
                 $this->downloads++;
-                return "\xFF\xD8\xFF\xE0fake-jpeg-" . $evidenceid;
+                return (strpos($evidenceid, 'audio') === 0 ? "\0\0\0\x1Cftypiso5" : "\xFF\xD8\xFF\xE0fake-jpeg-") . $evidenceid;
             }
         };
         $session = (object) ['session_id' => 's1', 'moodle_user_id' => $attempt->userid, 'attempt_id' => $attempt->id,
@@ -249,6 +249,39 @@ final class review_test extends \advanced_testcase {
         $this->assertSame(2, $report->client()->downloads);
         evidence_store::fetch($quizobj->get_context(), $attempt, 'e1', $report->client());
         $this->assertSame(2, $report->client()->downloads);
+    }
+
+    public function test_audio_is_copied_but_not_counted_as_photos(): void {
+        $this->resetAfterTest();
+        [$quizobj, $attempt] = $this->quiz_with_attempt();
+        $report = $this->fake_report($quizobj, $attempt, 1, ['e1' => true]);
+        $clip = ['question' => 2, 'part' => null, 'duration_ms' => 45000, 'incidents' => []];
+        $report->session_report('s1')->audio = [
+            (object) ($clip + ['evidence_id' => 'audio1', 'uploaded' => true]),
+            (object) ($clip + ['evidence_id' => null, 'uploaded' => false]),
+        ];
+        global $DB;
+        $check = $DB->get_record(review::TABLE, ['attemptid' => $attempt->id]);
+        review::process_quiz($quizobj, [$check], (int) $attempt->timefinish + 120, $report);
+        $check = $DB->get_record(review::TABLE, ['attemptid' => $attempt->id]);
+        // The one that has not arrived is waited for, as with the photos.
+        $this->assertSame('pending', $check->status);
+        $this->assertEquals(1, $check->evidencestored);
+        $this->assertEquals(1, $check->evidencetotal);
+        $context = $quizobj->get_context();
+        $file = evidence_store::get($context, (int) $attempt->id, 'audio1');
+        $this->assertSame('audio1.m4a', $file->get_filename());
+        $this->assertSame('audio/mp4', $file->get_mimetype());
+        evidence_store::delete_attempt($context, (int) $attempt->id);
+        $this->assertNull(evidence_store::get($context, (int) $attempt->id, 'audio1'));
+    }
+
+    public function test_evidence_formats(): void {
+        $this->assertSame('jpg', evidence_store::extension("\xFF\xD8\xFF\xE0"));
+        $this->assertSame('m4a', evidence_store::extension("\0\0\0\x1Cftypiso5"));
+        $this->assertSame('webm', evidence_store::extension("\x1A\x45\xDF\xA3\x9F"));
+        $this->assertNull(evidence_store::extension('<html>'));
+        $this->assertNull(evidence_store::extension(''));
     }
 
     public function test_attempt_with_incidents_stays_held_until_teacher_releases(): void {

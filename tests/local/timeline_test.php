@@ -114,6 +114,54 @@ final class timeline_test extends \advanced_testcase {
         $this->assertNull($steps[3]->done);
     }
 
+    public function test_profile_step(): void {
+        $confirmed = fn(int $time, array $details = []) => $this->ev('exam_info_confirmed', $time, $details);
+        $names = fn(array $steps) => array_map(fn($s) => $s->profile ?? $s->event->type, $steps);
+        // Under the confirmation, and again only if it changed.
+        $lab = ['policy' => ['profile' => 'lab']];
+        $steps = timeline::steps([$confirmed(1, $lab), $confirmed(2, $lab), $confirmed(3, ['policy' => ['profile' => 'strict']])]);
+        $this->assertSame(
+            ['exam_info_confirmed', 'lab', 'exam_info_confirmed', 'exam_info_confirmed', 'strict'],
+            $names($steps)
+        );
+        // Without it in the confirmation, the one in the recording; older apps send none.
+        $recording = $this->ev('recording_started', 5, ['policy' => ['profile' => 'monitor']]);
+        $steps = timeline::steps([$confirmed(1)], [$confirmed(1), $recording]);
+        $this->assertSame(['exam_info_confirmed', 'monitor'], $names($steps));
+        $this->assertSame(['exam_info_confirmed'], $names(timeline::steps([$confirmed(1)], [$confirmed(1)])));
+        // A profile this version does not know is left out.
+        $view = new timeline_view(5, 9, false);
+        $data = $view->export([$confirmed(1, ['policy' => ['profile' => 'other']])], null);
+        $this->assertCount(1, $data['items'][1]['steps']['branches']);
+    }
+
+    public function test_review_of_the_dashboard(): void {
+        global $OUTPUT, $PAGE;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $PAGE->set_url('/');
+        $event = fn($review) => $this->ev(
+            'scene_change',
+            1110,
+            ['question' => 7],
+            ['incident' => true, 'severity' => 'medium', 'camera' => 'evd_c', 'review' => json_decode(json_encode($review))]
+        );
+        $html = fn($review) => $OUTPUT->render_from_template(
+            'quizaccess_qawana/timeline',
+            (new timeline_view(5, 9, false))->export([$event($review)], null)
+        );
+        $marks = [['kind' => 'person', 'box' => [0.8, 0.8, 0.1, 0.2]], ['kind' => 'phone', 'box' => null], ['kind' => 'x']];
+        $out = $html(['verdict' => 'correct', 'marks' => $marks, 'note' => '**Somebody** <behind>', 'at' => 2000]);
+        $this->assertStringContainsString('style="left:80.0%;top:80.0%;width:10.0%;height:20.0%"', $out);
+        $this->assertStringContainsString('Somebody &lt;behind&gt;', $out);
+        $this->assertStringContainsString('another person, phone', $out);
+        $this->assertSame(1, substr_count($out, 'qawana-timeline-markedphoto'));
+        // Without boxes there is no second photo, and an unknown verdict is left out.
+        $this->assertStringNotContainsString('markedphoto', $html(['verdict' => 'other', 'marks' => [], 'note' => 'x', 'at' => 1]));
+        $this->assertStringNotContainsString('qawana-timeline-review', $html(['verdict' => 'new']));
+        $this->assertStringNotContainsString('qawana-timeline-review', $html(null));
+    }
+
     public function test_view(): void {
         global $OUTPUT, $PAGE;
         $this->resetAfterTest();
@@ -125,6 +173,7 @@ final class timeline_test extends \advanced_testcase {
             $this->pending(1010, 'camera'),
             $this->ev('equipment_check', 1020),
             $this->ev('glasses_declared', 1030, ['glasses' => false, 'label' => 'Text sent by the app']),
+            $this->ev('exam_info_confirmed', 1040, ['policy' => ['profile' => 'open_book']]),
             $this->ev('recording_started', 1100),
             $this->ev(
                 'forbidden_object',
@@ -150,8 +199,93 @@ final class timeline_test extends \advanced_testcase {
         $this->assertStringContainsString('Camera: ' . get_string('pendingreason_not_confirmed', 'quizaccess_qawana'), $text);
         $this->assertStringContainsString(get_string('timelinehighlight', 'quizaccess_qawana') . ': cell phone 0.62', $text);
         $this->assertStringContainsString('id=evd_h', $html);
+        $profile = get_string('timelineprofile', 'quizaccess_qawana', get_string('policy_profile_open_book', 'quizaccess_qawana'));
+        $this->assertStringContainsString($profile, $text);
         // Each question name appears once: the branches do not take it from their question.
         $this->assertSame(1, substr_count($text, get_string('incidentquestion', 'quizaccess_qawana', 1)));
+    }
+
+    public function test_minute_only_with_the_video_kept(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $quiz = $this->getDataGenerator()->create_module('quiz', ['course' => $course->id]);
+        $quizobj = \mod_quiz\quiz_settings::create($quiz->id);
+        $kept = function (array $reps) use ($quizobj): bool {
+            \cache::make('quizaccess_qawana', 'sessionreport')->purge();
+            $client = $this->createMock(api_client::class);
+            $client->method('get_report')->willReturnCallback(fn($id) => json_decode(json_encode(
+                $reps[$id] + ['session_id' => $id, 'quiz_id' => $quizobj->get_quizid(), 'evidence' => []]
+            )));
+            $sessions = array_map(fn($id) => (object) ['session_id' => $id], array_keys($reps));
+            return (new report($quizobj, $client))->exam_recording($sessions);
+        };
+        $started = fn(int $time, array $details) => ['events' => [
+            ['type' => 'recording_started', 'severity' => 'low', 'occurred_at' => $time, 'details' => $details],
+        ]];
+        $cloud = ['cloud' => true, 'recording_id' => 'r1'];
+        // The service says it, for any session of the attempt.
+        $this->assertTrue($kept(['s1' => ['exam_recording' => false], 's2' => ['exam_recording' => true]]));
+        $this->assertFalse($kept(['s1' => $started(time(), $cloud) + ['exam_recording' => false]]));
+        // An older service does not: what the app said, within the days it is kept.
+        $this->assertTrue($kept(['s1' => $started(time() - DAYSECS, $cloud)]));
+        $this->assertFalse($kept(['s1' => $started(time() - 31 * DAYSECS, $cloud)]));
+        $this->assertFalse($kept(['s1' => $started(time(), ['attempt_id' => 3])]));
+
+        $events = [
+            $this->ev('recording_started', 100),
+            $this->ev('liveness_challenge', 120, ['question' => 1, 'video_offset_ms' => 61000]),
+        ];
+        $minute = get_string('timelinevideoat', 'quizaccess_qawana', '1:01');
+        $with = json_encode((new timeline_view(5, 9, true, false, true))->export($events, null), JSON_UNESCAPED_UNICODE);
+        $this->assertStringContainsString($minute, $with);
+        $this->assertStringContainsString('recording.php', $with);
+        $without = json_encode((new timeline_view(5, 9, true))->export($events, null), JSON_UNESCAPED_UNICODE);
+        $this->assertStringNotContainsString($minute, $without);
+        $this->assertStringNotContainsString('recording.php', $without);
+    }
+
+    public function test_audio_of_an_incident(): void {
+        global $OUTPUT, $PAGE;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $PAGE->set_url('/');
+        $course = $this->getDataGenerator()->create_course();
+        $quiz = $this->getDataGenerator()->create_module('quiz', ['course' => $course->id]);
+        $quizobj = \mod_quiz\quiz_settings::create($quiz->id);
+        $talking = ['type' => 'talking', 'severity' => 'medium', 'details' => ['context' => ['question' => 2]]];
+        $heard = fn(int $time, int $offset) => ['type' => 'talking', 'occurred_at' => $time, 'offset_ms' => $offset];
+        $rep = json_decode(json_encode(['session_id' => 's1', 'quiz_id' => $quizobj->get_quizid(), 'evidence' => [], 'events' => [
+            ['type' => 'recording_started', 'severity' => 'low', 'occurred_at' => 100],
+            $talking + ['occurred_at' => 130],
+            $talking + ['occurred_at' => 160],
+            $talking + ['occurred_at' => 200],
+        ], 'audio' => [
+            ['evidence_id' => 'evd_a', 'uploaded' => true, 'question' => 2, 'part' => null, 'duration_ms' => 65400,
+                'incidents' => [$heard(130, 20900), $heard(160, 3000)]],
+            ['evidence_id' => null, 'uploaded' => false, 'question' => 2, 'part' => 2, 'duration_ms' => 9000,
+                'incidents' => [$heard(160, 1000)]],
+        ]]));
+        $client = $this->createMock(api_client::class);
+        $client->method('get_report')->willReturn($rep);
+        $events = (new report($quizobj, $client))->timeline([(object) ['session_id' => 's1']]);
+        $this->assertSame([0, 1, 2, 0], array_map(fn($e) => count($e->audio), $events));
+
+        $data = (new timeline_view(5, 9, false))->export($events, null);
+        $branches = end($data['items'])['question']['branches'];
+        [$one] = $branches[0]['event']['audios'];
+        $this->assertSame(
+            ['1:05 · ' . get_string('timelineaudioat', 'quizaccess_qawana', '0:20'), 15, true],
+            [$one['detail'], $one['from'], $one['whole']]
+        );
+        [$near, $part] = $branches[1]['event']['audios'];
+        $this->assertSame([0, false], [$near['from'], $near['whole']]);
+        $this->assertFalse($part['url']);
+
+        $html = $OUTPUT->render_from_template('quizaccess_qawana/timeline', $data);
+        $this->assertSame(2, substr_count($html, 'id=evd_a'));
+        $this->assertSame(1, substr_count($html, get_string('timelineaudiopending', 'quizaccess_qawana')));
+        $this->assertSame(1, substr_count($html, get_string('timelineaudiostart', 'quizaccess_qawana')));
     }
 
     public function test_view_without_events(): void {
