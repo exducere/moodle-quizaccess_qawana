@@ -379,7 +379,7 @@ class report {
      *
      * @param \stdClass[] $sessions
      * @return \stdClass[] session_id, type, severity, occurred_at, received_at (server time), details, status,
-     *     matched, incident (bool), camera, screen, highlight, captures (evidence ids of an answer backup capture, null
+     *     matched, incident (bool), camera, screen, highlight, warning, captures (evidence ids of an answer backup capture, null
      *     if not uploaded yet), audio (rows of {@see audio()}), pending, missing,
      *     order (arrival), ordinal (position among the events of the session
      *     with the same type and time, which is how the service identifies them), resolved and review (object or null)
@@ -398,7 +398,7 @@ class report {
             foreach ($rep->events ?? [] as $e) {
                 $key = ($e->type ?? '') . ':' . ($e->occurred_at ?? 0);
                 $same[$key] = ($same[$key] ?? -1) + 1;
-                $camera = $screen = $highlight = null;
+                $camera = $screen = $highlight = $warning = null;
                 $pending = false;
                 $captures = [];
                 foreach ($e->details->evidence ?? [] as $ev) {
@@ -408,6 +408,9 @@ class report {
                     } else if (($ev->kind ?? '') === 'highlight') {
                         // The frame the AI analysed, with what it marked (covered face, forbidden object).
                         $highlight = $id;
+                    } else if (($ev->kind ?? '') === 'warning') {
+                        // The warning window as the student saw it.
+                        $warning = $id;
                     } else if ($id === null) {
                         $pending = true;
                     } else if (($ev->kind ?? '') === 'webcam_frame') {
@@ -430,6 +433,7 @@ class report {
                     'camera' => $camera,
                     'screen' => $screen,
                     'highlight' => $highlight,
+                    'warning' => $warning,
                     'captures' => $captures,
                     'audio' => self::audio($rep->audio ?? [], $e),
                     'pending' => $pending && !$camera && !$screen,
@@ -453,7 +457,7 @@ class report {
      * @param \stdClass[] $clips audio of the session, from the service (0.15.0)
      * @param \stdClass $event
      * @return \stdClass[] id (null if not uploaded yet), question, part (null if whole), duration and offset of
-     *     the incident in milliseconds
+     *     the incident in milliseconds, notices (Qawana voice notices heard in it: from and to, in milliseconds)
      */
     private static function audio(array $clips, \stdClass $event): array {
         $out = [];
@@ -468,10 +472,30 @@ class report {
                     'part' => isset($clip->part) ? (int) $clip->part : null,
                     'duration' => (int) ($clip->duration_ms ?? 0),
                     'offset' => max(0, (int) ($i->offset_ms ?? 0)),
+                    'notices' => self::notices($clip),
                 ];
                 break;
             }
         }
+        return $out;
+    }
+
+    /**
+     * Voice notices of Qawana that the microphone also recorded (app 26.12.46), in order.
+     *
+     * @param \stdClass $clip
+     * @return \stdClass[] from, to (milliseconds in the audio)
+     */
+    private static function notices(\stdClass $clip): array {
+        $out = [];
+        foreach ((array) ($clip->notices ?? []) as $n) {
+            $from = max(0, (int) ($n->offset_ms ?? 0));
+            $to = (int) ($n->offset_ms ?? 0) + (int) ($n->duration_ms ?? 0);
+            if ($to > $from) {
+                $out[] = (object) ['from' => $from, 'to' => $to];
+            }
+        }
+        usort($out, fn($a, $b) => $a->from <=> $b->from);
         return $out;
     }
 

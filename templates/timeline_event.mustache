@@ -23,7 +23,8 @@
     {
         "name": "Face cut off", "serious": true, "notes": ["Qawana was not in the foreground"], "hasphotos": true,
         "photos": [{"url": "#", "label": "Camera"}, {"url": "#", "label": "Screen"}],
-        "audios": [{"title": "Audio of question 2", "detail": "0:45 · incident at 0:20", "url": "#", "from": 15, "whole": true}],
+        "audios": [{"title": "Audio of question 2", "detail": "0:45 · incident at 0:20", "url": "#", "from": 15, "until": 20400, "whole": true,
+            "notices": {"label": "Qawana notice: 0:20–0:23", "marks": ["left:45.3%;width:6.7%"], "at": "left:44.4%"} }],
         "capture": {"url": "#", "caption": "Answer changed"}, "hasearlier": false,
         "anchor": "qawana-event-1", "ignorable": {"session": "exs_1", "type": "face_covered", "occurredat": 1798040000,
             "ordinal": 0, "label": "Face covered"}, "ignored": false,
@@ -49,8 +50,17 @@
     <div><strong>{{title}}</strong> <span>· {{detail}}</span></div>
     {{#url}}
     <audio controls hidden aria-label="{{title}}"></audio>
+    {{/url}}
+    {{#notices}}
+    <div class="qawana-timeline-notices">
+        <div class="qawana-timeline-noticebar" aria-hidden="true">{{#marks}}<i style="{{.}}"></i>{{/marks}}<b style="{{at}}"></b></div>
+        <div><i aria-hidden="true"></i> {{label}}</div>
+        <div class="qawana-timeline-sub">{{#str}} timelineaudionoticehelp, quizaccess_qawana {{/str}}{{#until}} {{#str}} timelineaudiostops, quizaccess_qawana {{/str}}{{/until}}</div>
+    </div>
+    {{/notices}}
+    {{#url}}
     <div class="qawana-timeline-audiobuttons">
-        <button type="button" class="btn btn-sm btn-outline-secondary" data-qawana-listen="{{from}}">{{#str}} timelineaudiolisten, quizaccess_qawana {{/str}}</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-qawana-listen="{{from}}"{{#until}} data-qawana-until="{{until}}"{{/until}}>{{#str}} timelineaudiolisten, quizaccess_qawana {{/str}}</button>
         {{#whole}}<button type="button" class="btn btn-sm btn-link" data-qawana-listen="0">{{#str}} timelineaudiostart, quizaccess_qawana {{/str}}</button>{{/whole}}
     </div>
     <div class="qawana-timeline-sub" role="status"><span data-qawana-audiostate="loading" hidden>{{#str}} timelineaudioloading, quizaccess_qawana {{/str}}</span><span data-qawana-audiostate="failed" hidden>{{#str}} timelineaudiofailed, quizaccess_qawana {{/str}}</span></div>

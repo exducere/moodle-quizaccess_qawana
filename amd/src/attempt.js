@@ -31,6 +31,8 @@ const initAudio = (box) => {
     const player = box.querySelector('audio');
     const buttons = [...box.querySelectorAll('[data-qawana-listen]')];
     let from = 0;
+    let until = 0; // Millisecond where a voice notice of Qawana starts, 0 if there is none to avoid.
+    let stop = 0; // The same, once it is playing.
     const state = (name) => {
         box.querySelectorAll('[data-qawana-audiostate]').forEach((text) => {
             text.hidden = text.dataset.qawanaAudiostate !== name;
@@ -41,6 +43,7 @@ const initAudio = (box) => {
     };
     const play = () => {
         player.currentTime = from;
+        stop = until / 1000;
         // If the browser does not allow it, the player still has its own button.
         player.play().catch(() => null);
     };
@@ -58,6 +61,17 @@ const initAudio = (box) => {
         player.addEventListener('durationchange', play, {once: true});
         player.currentTime = 1e7;
     });
+    // It stops a little earlier, because browsers say where they are about four times per second. Only once, and not
+    // if the teacher already moved further: afterwards the player goes on as usual.
+    player.addEventListener('timeupdate', () => {
+        if (!stop || player.seeking || player.currentTime < stop - 0.3) {
+            return;
+        }
+        if (player.currentTime < stop + 1) {
+            player.pause();
+        }
+        stop = 0;
+    });
     player.addEventListener('error', () => {
         if (player.hasAttribute('src')) {
             failed();
@@ -65,6 +79,7 @@ const initAudio = (box) => {
     });
     buttons.forEach((button) => button.addEventListener('click', async() => {
         from = Number(button.dataset.qawanaListen);
+        until = Number(button.dataset.qawanaUntil || 0);
         if (player.hasAttribute('src')) {
             play();
             return;

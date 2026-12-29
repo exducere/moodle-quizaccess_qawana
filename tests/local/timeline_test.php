@@ -55,6 +55,27 @@ final class timeline_test extends \advanced_testcase {
         return $this->ev('equipment_pending', $time, ['step' => $step, 'card' => $card, 'reason' => $reason]);
     }
 
+    /**
+     * The timeline shows the warning window the student saw, or says why there is no image.
+     */
+    public function test_warning_window(): void {
+        $this->resetAfterTest();
+        $inc = ['incident' => true, 'severity' => 'medium', 'camera' => 'evd_c'];
+        $q = ['question' => 1];
+        $view = new timeline_view(5, 9, true);
+        $text = json_encode($view->export([
+            $this->ev('gaze_away', 100, $q + ['warning' => ['shown' => true]], $inc + ['warning' => 'evd_w']),
+            $this->ev('gaze_away', 200, $q + ['warning' => ['shown' => false, 'reason' => 'repeat']], $inc),
+            $this->ev('gaze_away', 300, $q + ['warning' => ['shown' => true], 'evidence_missing' => ['warning' => 'x']], $inc),
+            $this->ev('gaze_away', 400, $q + ['warning' => ['shown' => false, 'reason' => 'closed']], $inc),
+            $this->ev('gaze_away', 500, $q, $inc),
+        ], 90));
+        $this->assertStringContainsString('evd_w', $text);
+        foreach (['', 'repeat', 'missing', 'closed'] as $key) {
+            $this->assertSame(1, substr_count($text, json_encode(get_string('timelinewarning' . $key, 'quizaccess_qawana'))), $key);
+        }
+    }
+
     public function test_group_by_question(): void {
         $face = $this->ev('face_covered', 125, ['context' => ['question' => 2]], ['incident' => true, 'severity' => 'high']);
         $g = timeline::group([
@@ -262,7 +283,8 @@ final class timeline_test extends \advanced_testcase {
             $talking + ['occurred_at' => 200],
         ], 'audio' => [
             ['evidence_id' => 'evd_a', 'uploaded' => true, 'question' => 2, 'part' => null, 'duration_ms' => 65400,
-                'incidents' => [$heard(130, 20900), $heard(160, 3000)]],
+                'incidents' => [$heard(130, 20900), $heard(160, 3000)],
+                'notices' => [['offset_ms' => 40000, 'duration_ms' => 0], ['offset_ms' => 21200, 'duration_ms' => 3000]]],
             ['evidence_id' => null, 'uploaded' => false, 'question' => 2, 'part' => 2, 'duration_ms' => 9000,
                 'incidents' => [$heard(160, 1000)]],
         ]]));
@@ -279,13 +301,20 @@ final class timeline_test extends \advanced_testcase {
             [$one['detail'], $one['from'], $one['whole']]
         );
         [$near, $part] = $branches[1]['event']['audios'];
-        $this->assertSame([0, false], [$near['from'], $near['whole']]);
+        $this->assertSame([0, true], [$near['from'], $near['whole']]);
         $this->assertFalse($part['url']);
+        // Listening stops before the voice notice of Qawana, which is shown apart.
+        $this->assertSame([21200, 21200, false], [$one['until'], $near['until'], $part['until']]);
+        $this->assertSame(get_string('timelineaudionotice', 'quizaccess_qawana', '0:21–0:24'), $one['notices']['label']);
+        $this->assertSame([['left:32.4%;width:4.6%'], 'left:32.0%'], [$one['notices']['marks'], $one['notices']['at']]);
+        $this->assertFalse($part['notices']);
 
         $html = $OUTPUT->render_from_template('quizaccess_qawana/timeline', $data);
         $this->assertSame(2, substr_count($html, 'id=evd_a'));
         $this->assertSame(1, substr_count($html, get_string('timelineaudiopending', 'quizaccess_qawana')));
-        $this->assertSame(1, substr_count($html, get_string('timelineaudiostart', 'quizaccess_qawana')));
+        $this->assertSame(2, substr_count($html, get_string('timelineaudiostart', 'quizaccess_qawana')));
+        $this->assertSame(2, substr_count($html, 'data-qawana-until="21200"'));
+        $this->assertStringNotContainsString('ignorable', $html); // The example of the template stays out of the page.
     }
 
     public function test_view_without_events(): void {

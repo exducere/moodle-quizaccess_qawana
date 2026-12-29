@@ -1151,6 +1151,38 @@
 .qawana-timeline-audio audio[hidden] {
     display: none;
 }
+.qawana-timeline-notices {
+    margin-top: .5rem;
+}
+.qawana-timeline-notices i {
+    display: inline-block;
+    width: .65rem;
+    height: .65rem;
+    border-radius: 3px;
+    background: #35a8e0;
+}
+.qawana-timeline-noticebar {
+    position: relative;
+    height: .65rem;
+    margin-bottom: .25rem;
+    overflow: hidden;
+    border-radius: .35rem;
+    background: #d5dde5;
+}
+.qawana-timeline-noticebar i {
+    position: absolute;
+    top: 0;
+    min-width: 3px;
+    height: 100%;
+    border-radius: 0;
+}
+.qawana-timeline-noticebar b {
+    position: absolute;
+    top: 0;
+    width: 2px;
+    height: 100%;
+    background: #2b2f4b;
+}
 .qawana-timeline-audiobuttons {
     display: flex;
     flex-wrap: wrap;

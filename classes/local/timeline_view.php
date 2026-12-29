@@ -306,6 +306,9 @@ class timeline_view {
             $photos[] = ['url' => $this->evidence_url($ev->session_id, $ev->highlight),
                 'label' => self::str('timelinehighlight') . ($marks === '' ? '' : ': ' . $marks)];
         }
+        if (!empty($ev->warning)) {
+            $photos[] = ['url' => $this->evidence_url($ev->session_id, $ev->warning), 'label' => self::str('timelinewarning')];
+        }
         if ($ev->type === 'environment_photos') {
             foreach (['front', 'back', 'left', 'right'] as $side) {
                 $photos[] = [
@@ -351,6 +354,18 @@ class timeline_view {
             $notes[] = self::str('timelinelab');
         } else if ($ev->incident && ($d->policy_action ?? null) === 'log') {
             $notes[] = self::str('policy_loggedonly');
+        }
+
+        // Why there is no image of the warning window. Lab and "record only" already say it above.
+        if (isset($d->warning->shown)) {
+            $reason = $d->warning->reason ?? '';
+            if (!$d->warning->shown && $reason === 'repeat') {
+                $notes[] = self::str('timelinewarningrepeat');
+            } else if (!$d->warning->shown && !in_array($reason, ['lab', 'log'], true)) {
+                $notes[] = self::str('timelinewarningclosed');
+            } else if ($d->warning->shown && !empty($d->evidence_missing->warning)) {
+                $notes[] = self::str('timelinewarningmissing');
+            }
         }
 
         // The app only sends it when the exam video is uploaded (Lab, Monitor only).
@@ -429,17 +444,29 @@ class timeline_view {
     }
 
     /**
-     * Audio of the question where the incident was heard, as in the Qawana dashboard.
+     * Audio of the question where the incident was heard, as in the Qawana dashboard. The microphone also
+     * records the voice notices of Qawana: listening to the incident stops before the next one.
      *
      * @param \stdClass $ev
-     * @return array[] title, detail, url (false if not uploaded yet), from (second to start at), whole (offer
-     *     to listen from the start)
+     * @return array[] title, detail, url (false if not uploaded yet), from (second to start at), until
+     *     (millisecond to stop at, false if there is no notice to avoid), whole (offer to listen from the start),
+     *     notices (false if none): label, marks (styles), at (style of the incident)
      */
     private function audios(\stdClass $ev): array {
         $out = [];
         foreach ($ev->audio ?? [] as $a) {
             $at = intdiv($a->offset, 1000);
             $from = max(0, $at - self::AUDIO_BEFORE);
+            $until = false;
+            foreach ($a->notices as $n) {
+                if ($n->to <= $a->offset) {
+                    $from = max($from, (int) ceil($n->to / 1000));
+                } else {
+                    // Less than a second says nothing: then it plays on.
+                    $until = $n->from - $from * 1000 >= 1000 ? $n->from : false;
+                    break;
+                }
+            }
             $out[] = [
                 'title' => $a->part
                     ? self::str('timelineaudiopart', (object) ['question' => $a->question, 'part' => $a->part])
@@ -447,10 +474,34 @@ class timeline_view {
                 'detail' => self::clock((int) round($a->duration / 1000)) . ' · ' . self::str('timelineaudioat', self::clock($at)),
                 'url' => $a->id ? $this->evidence_url($ev->session_id, $a->id) : false,
                 'from' => $from,
-                'whole' => $from > 0,
+                'until' => $until,
+                'whole' => $from > 0 || $until !== false,
+                'notices' => $a->notices && $a->duration > 0 ? self::notices($a) : false,
             ];
         }
         return $out;
+    }
+
+    /**
+     * Where the voice notices of Qawana are in an audio.
+     *
+     * @param \stdClass $a
+     * @return array label, marks, at
+     */
+    private static function notices(\stdClass $a): array {
+        $percent = fn(int $ms): float => min(100, $ms / $a->duration * 100);
+        $times = [];
+        $marks = [];
+        foreach ($a->notices as $n) {
+            $times[] = self::clock((int) round($n->from / 1000)) . '–' . self::clock((int) round($n->to / 1000));
+            $left = $percent($n->from);
+            $marks[] = sprintf('left:%.1F%%;width:%.1F%%', $left, $percent($n->to) - $left);
+        }
+        return [
+            'label' => self::str('timelineaudionotice', implode(', ', $times)),
+            'marks' => $marks,
+            'at' => sprintf('left:%.1F%%', $percent($a->offset)),
+        ];
     }
 
     /**
