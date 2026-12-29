@@ -746,73 +746,353 @@
     color: #2e7d4f;
     background: #e5f4ea;
 }
-.qawana-timeline {
+.qawana-timeline-groups {
+    --qw-hour: 3.5rem;
+    --qw-axis: calc(var(--qw-hour) + 1.25rem);
+    --qw-green: #1f9d61;
+    --qw-soft: #6b7187;
+}
+.qawana-timeline-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+    padding-bottom: .75rem;
+    margin-bottom: .5rem;
+    border-bottom: 1px solid var(--qw-line);
+}
+.qawana-timeline-filters .qawana-timeline-chip {
+    border: 1px solid var(--qw-line);
+    border-radius: 999px;
+    background: #fff;
+    color: var(--qw-navy);
+    padding: .25rem .9rem;
+}
+.qawana-timeline-filters .qawana-timeline-chip[aria-pressed="true"] {
+    background: var(--qw-navy);
+    border-color: var(--qw-navy);
+    color: #fff;
+}
+.qawana-timeline,
+.qawana-timeline-branches,
+.qawana-timeline-lines {
     list-style: none;
     margin: 0;
     padding: 0;
 }
-.qawana-timeline-item {
-    display: grid;
-    grid-template-columns: 3.5rem 1.5rem minmax(0, 1fr);
-    gap: .5rem;
-}
-.qawana-timeline-time {
-    color: #6b7187;
-    font-size: .85rem;
-    padding-top: .55rem;
-    font-variant-numeric: tabular-nums;
-}
-.qawana-timeline-axis {
+.qawana-timeline-item,
+.qawana-timeline-group,
+.qawana-timeline-branches > li {
     position: relative;
-    display: flex;
-    justify-content: center;
+    display: flow-root;
 }
-.qawana-timeline-axis::after {
+/* Main line: it joins the milestones and the questions. */
+.qawana-timeline-item::before,
+.qawana-timeline-group::before {
     content: "";
     position: absolute;
-    top: 1.4rem;
+    left: calc(var(--qw-axis) - 1px);
+    top: 0;
     bottom: 0;
     width: 2px;
-    background: #e3e8ee;
+    background: var(--qw-navy);
 }
-.qawana-timeline-item:last-child .qawana-timeline-axis::after {
+.qawana-timeline > li:first-child::before {
+    top: 1.5rem;
+}
+.qawana-timeline > li:last-child::before {
+    bottom: auto;
+    height: 1.5rem;
+}
+.qawana-timeline > li:first-child:last-child::before {
     display: none;
 }
-.qawana-timeline-axis i {
+.qawana-timeline-item {
+    padding: .5rem 0 .75rem calc(var(--qw-axis) + 2rem);
+    min-height: 3rem;
+}
+.qawana-timeline-time {
+    position: absolute;
+    left: 0;
+    top: .85rem;
+    color: var(--qw-soft);
+    font-size: .8rem;
+    font-variant-numeric: tabular-nums;
+}
+.qawana-timeline-node {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--qw-tone, var(--qw-navy));
+    color: #fff;
+}
+.qawana-timeline-milestone > .qawana-timeline-node {
+    left: calc(var(--qw-axis) - 1rem);
+    top: .5rem;
+    width: 2rem;
+    height: 2rem;
+}
+.qawana-timeline-milestone > .qawana-timeline-node svg {
+    width: 1.15rem;
+    height: 1.15rem;
+}
+.qawana-timeline-row > .qawana-timeline-node {
+    left: calc(var(--qw-axis) - .35rem);
+    top: 1.05rem;
     width: .7rem;
     height: .7rem;
-    border-radius: 50%;
-    margin-top: .7rem;
-    background: var(--qw-blue);
     box-shadow: 0 0 0 3px #fff;
-    z-index: 1;
 }
-.qawana-timeline-minor .qawana-timeline-axis i {
-    background: var(--qw-amber);
-}
-.qawana-timeline-serious .qawana-timeline-axis i {
-    background: var(--qw-red);
-}
-.qawana-timeline-lab .qawana-timeline-axis i {
-    background: #f07c1e;
-}
-.qawana-timeline-lab .qawana-timeline-sub {
-    color: #b35400;
+.qawana-timeline-item > .qawana-timeline-body {
+    padding-top: .3rem;
 }
 .qawana-timeline-body {
-    padding: .4rem 0 1rem;
     min-width: 0;
 }
+.qawana-tone-info {
+    --qw-tone: var(--qw-blue);
+}
+.qawana-tone-minor {
+    --qw-tone: #c4870b;
+}
+.qawana-tone-serious {
+    --qw-tone: var(--qw-red);
+}
+.qawana-tone-lab {
+    --qw-tone: #f07c1e;
+}
+.qawana-tone-ok {
+    --qw-tone: var(--qw-green);
+}
+.qawana-tone-quiet {
+    --qw-tone: var(--qw-soft);
+}
+
+/* What happened in a question, or a step before the exam: a branch of the main line. */
+.qawana-timeline-branches {
+    padding: .25rem 0 .5rem;
+}
+.qawana-timeline-branches > li {
+    padding: .35rem 0 .75rem calc(var(--qw-axis) + 4.1rem);
+}
+.qawana-timeline-branches .qawana-timeline-time {
+    top: .5rem;
+}
+.qawana-timeline-link {
+    position: absolute;
+    left: calc(var(--qw-axis) - 1px);
+    top: -.5rem;
+    width: 2rem;
+    height: 1.6rem;
+    border: 2px dashed var(--qw-tone);
+    border-top: 0;
+    border-right: 0;
+    border-bottom-left-radius: .75rem;
+}
+.qawana-timeline-branches .qawana-timeline-node {
+    left: calc(var(--qw-axis) + 1.9rem);
+    top: .4rem;
+    width: 1.4rem;
+    height: 1.4rem;
+}
+.qawana-timeline-node svg {
+    width: .9rem;
+    height: .9rem;
+}
+.qawana-timeline-steps .qawana-timeline-branches > li {
+    padding-top: .55rem;
+}
+.qawana-timeline-steps .qawana-timeline-time {
+    top: .7rem;
+}
+.qawana-timeline-steps .qawana-timeline-link {
+    height: 1.85rem;
+}
+.qawana-timeline-steps .qawana-timeline-node {
+    left: calc(var(--qw-axis) + 1.5rem);
+    width: 2rem;
+    height: 2rem;
+}
+.qawana-timeline-steps .qawana-timeline-node svg {
+    width: 1.2rem;
+    height: 1.2rem;
+}
+.qawana-timeline-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .15rem .6rem;
+}
+.qawana-timeline-title,
 .qawana-timeline-name {
-    font-size: 1rem;
+    font-weight: 500;
 }
 .qawana-timeline-name.is-serious {
     font-weight: 600;
 }
 .qawana-timeline-sub {
     font-size: .82rem;
-    color: #6b7187;
+    color: var(--qw-soft);
     margin-top: .1rem;
+    overflow-wrap: anywhere;
+}
+.qawana-tone-lab .qawana-timeline-sub {
+    color: #b35400;
+}
+.qawana-timeline-lines {
+    display: grid;
+    gap: .3rem;
+    margin-top: .35rem;
+    font-size: .85rem;
+    color: #555a72;
+}
+.qawana-timeline-lines li {
+    display: flex;
+    align-items: flex-start;
+    gap: .5rem;
+}
+.qawana-timeline-lines svg {
+    flex: none;
+    width: 1.1rem;
+    height: 1.1rem;
+    margin-top: .1rem;
+}
+.qawana-timeline-lines small {
+    margin-left: .25rem;
+    color: var(--qw-soft);
+}
+.qawana-timeline-chipstate {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    border-radius: 999px;
+    padding: .1rem .6rem;
+    font-size: .8rem;
+    font-weight: 500;
+    background: #eef0f5;
+    color: #555a72;
+}
+.qawana-timeline-chipstate::before {
+    content: "";
+    width: .4rem;
+    height: .4rem;
+    border-radius: 50%;
+    background: currentColor;
+}
+.qawana-timeline-chipstate.is-ok {
+    background: #e5f4ea;
+    color: #1e7a45;
+}
+.qawana-timeline-chipstate.is-bad {
+    background: #fbe9eb;
+    color: #b42323;
+}
+
+/* Each question folds on its own (<details>), without JavaScript. */
+.qawana-timeline-question summary {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .15rem .6rem;
+    min-height: 2.5rem;
+    margin: .4rem 0 .4rem calc(var(--qw-axis) + 1.9rem);
+    padding: .4rem .8rem;
+    border-radius: .5rem;
+    background: #f3f5f9;
+    cursor: pointer;
+    list-style: none;
+}
+.qawana-timeline-question summary::-webkit-details-marker {
+    display: none;
+}
+.qawana-timeline-question summary:hover {
+    background: #e8f4fb;
+}
+.qawana-timeline-question summary:focus-visible {
+    outline: 2px solid var(--qw-blue);
+    outline-offset: 2px;
+}
+.qawana-timeline-question summary::after {
+    content: "▾";
+    color: var(--qw-soft);
+}
+.qawana-timeline-question details[open] > summary::after {
+    content: "▴";
+}
+.qawana-timeline-question .qawana-timeline-earlier > summary::after,
+.qawana-timeline-earlier > summary::after {
+    content: none;
+}
+.qawana-timeline-number {
+    position: absolute;
+    left: -2.9rem;
+    top: .25rem;
+    display: grid;
+    place-items: center;
+    min-width: 2rem;
+    height: 2rem;
+    padding: 0 .3rem;
+    border: 2px solid var(--qw-navy);
+    border-radius: 1rem;
+    background: #fff;
+    font-size: .8rem;
+    font-weight: 600;
+}
+.has-incidents .qawana-timeline-number {
+    border-color: #c4870b;
+}
+.qawana-timeline-summary {
+    margin-left: auto;
+    font-size: .8rem;
+    color: #555a72;
+}
+.qawana-timeline-question .qawana-timeline-earlier > summary {
+    display: inline-block;
+    min-height: 0;
+    margin: .35rem 0 0;
+    padding: 0;
+    background: none;
+    color: #1f86ba;
+    font-size: .82rem;
+    text-decoration: underline;
+}
+.qawana-timeline-ignore {
+    margin-top: .5rem;
+    scroll-margin-top: 90px;
+}
+.qawana-timeline-question .qawana-timeline-ignored > summary,
+.qawana-timeline-ignored > summary {
+    display: block;
+    min-height: 0;
+    padding: 0;
+    margin: 0;
+    background: none;
+    font-size: .85rem;
+    line-height: 1.7;
+    cursor: pointer;
+}
+.qawana-timeline-question details.qawana-timeline-ignored[open] > summary::after,
+.qawana-timeline-question .qawana-timeline-ignored > summary::after {
+    content: none;
+}
+.qawana-timeline-reasonlink {
+    color: #1f86ba;
+    text-decoration: underline;
+}
+.qawana-timeline-ignored > p {
+    margin: .35rem 0 0;
+    padding: .5rem .75rem;
+    border-radius: 8px;
+    background: #f3f5f9;
+    font-size: .85rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.qawana-dialog-subject {
+    margin: 0;
+    font-weight: 600;
 }
 .qawana-timeline-photos {
     display: flex;
@@ -840,13 +1120,38 @@
 .qawana-timeline-photo.is-space {
     width: 9.5rem;
 }
+/* Whole: cropped, the selected option could be left out. */
+.qawana-timeline-photo.is-capture {
+    width: 14.5rem;
+    max-width: 100%;
+}
+.qawana-timeline-photo.is-capture img {
+    object-fit: contain;
+}
 .qawana-timeline-photo:hover img {
     border-color: var(--qw-blue);
 }
 
 @media (max-width: 576px) {
-    .qawana-timeline-item {
-        grid-template-columns: 2.8rem 1rem minmax(0, 1fr);
+    .qawana-timeline-groups {
+        --qw-hour: 2.4rem;
+    }
+    .qawana-timeline-branches > li {
+        padding-left: calc(var(--qw-axis) + 3.1rem);
+    }
+    .qawana-timeline-link {
+        width: 1.2rem;
+    }
+    .qawana-timeline-branches .qawana-timeline-node {
+        left: calc(var(--qw-axis) + 1.1rem);
+    }
+    .qawana-timeline-steps .qawana-timeline-node {
+        left: calc(var(--qw-axis) + .9rem);
+        width: 1.7rem;
+        height: 1.7rem;
+    }
+    .qawana-timeline-summary {
+        margin-left: 0;
     }
     .qawana-timeline-photo {
         width: calc(50% - .3rem);
@@ -1020,11 +1325,6 @@
     .qawana-identity-grid {
         grid-template-columns: 1fr;
     }
-}
-.qawana-backup-question {
-    font-size: 1rem;
-    font-weight: 600;
-    margin: 1rem 0 .5rem;
 }
 
 /* Attempt detail blocks: spaced apart (besides mb-4 in the template); the room,

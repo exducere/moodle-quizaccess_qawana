@@ -287,6 +287,67 @@ class api_client {
     }
 
     /**
+     * How long the app of each session has been silent.
+     *
+     * @param string[] $sessionids at most 500
+     * @return \stdClass[] session_id, status, idle_secs (null if the app never reported)
+     */
+    public function get_session_activity(array $sessionids): array {
+        $answer = $this->request('POST', '/v1/sites/me/sessions/activity', ['session_ids' => $sessionids]);
+        if (!isset($answer->sessions) || !is_array($answer->sessions)) {
+            throw new \moodle_exception('apierror', 'quizaccess_qawana', '', 'sessions');
+        }
+        return $answer->sessions;
+    }
+
+    /**
+     * Tells the service that Moodle finished an attempt because the app did not come back.
+     *
+     * @param string $sessionid
+     * @param int $attemptid quiz_attempts.id
+     * @param int $silent seconds without any sign of the student
+     * @param string[] $others other sessions of the same student and quiz, to be closed too
+     */
+    public function session_abandoned(string $sessionid, int $attemptid, int $silent, array $others): void {
+        $this->request('POST', '/v1/sites/me/sessions/' . rawurlencode($sessionid) . '/abandoned', [
+            'attempt_id' => $attemptid,
+            'silent_secs' => $silent,
+            'other_session_ids' => array_slice($others, 0, 500),
+        ]);
+    }
+
+    /**
+     * Ignores an incident: it stops counting, and the dashboard shows who ignored it and why.
+     *
+     * @param string $sessionid
+     * @param string $type event type
+     * @param int $occurredat event time
+     * @param int $ordinal position among the events of the session with the same type and time
+     * @param string $reason
+     * @param int $userid Moodle user who ignores it
+     * @param string|null $name their full name (null: not sent)
+     * @return bool false if it was already ignored
+     */
+    public function ignore_incident(
+        string $sessionid,
+        string $type,
+        int $occurredat,
+        int $ordinal,
+        string $reason,
+        int $userid,
+        ?string $name
+    ): bool {
+        $actor = ['moodle_user_id' => $userid] + ($name === null ? [] : ['name' => $name]);
+        return !empty($this->request('POST', '/v1/exam-sessions/' . rawurlencode($sessionid) . '/incidents/ignore', [
+            'type' => $type,
+            'occurred_at' => $occurredat,
+            'ordinal' => $ordinal,
+            'reason' => $reason,
+            'actor' => $actor,
+        ])->created);
+    }
+
+    /**
      * Language string of a service error the user can act on (free trial limits, licence not active).
      *
      * @param string $title Error code sent by the service (problem "title").

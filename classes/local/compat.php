@@ -145,6 +145,22 @@ class compat {
     }
 
     /**
+     * Finishes and grades an attempt with the answers already saved.
+     *
+     * @param \mod_quiz\quiz_attempt $attempt
+     * @param int $now
+     */
+    public static function finish_attempt($attempt, int $now): void {
+        if (method_exists($attempt, 'process_grade_submission')) {
+            // Moodle 5.0+: process_finish() is deprecated.
+            $attempt->process_submit($now, false);
+            $attempt->process_grade_submission($now);
+            return;
+        }
+        $attempt->process_finish($now, false);
+    }
+
+    /**
      * Can the current user skip Safe Exam Browser's own check in this quiz?
      *
      * @param \mod_quiz\quiz_settings $quizobj

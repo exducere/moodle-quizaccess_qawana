@@ -90,6 +90,12 @@ class get_exams extends external_api {
                 'attemptsallowed' => new external_value(PARAM_INT, 'Effective attempts allowed (0 = unlimited)'),
                 'attemptsused' => new external_value(PARAM_INT, 'Finished attempts'),
                 'inprogress' => new external_value(PARAM_BOOL, 'There is an unfinished attempt'),
+                'resumeminutes' => new external_value(
+                    PARAM_INT,
+                    'Minutes to reopen an unfinished attempt before Moodle finishes it',
+                    VALUE_DEFAULT,
+                    0
+                ),
                 'launched' => new external_value(PARAM_BOOL, 'The exam opened from Moodle (the only one that can be attempted)'),
                 'preview' => new external_value(PARAM_BOOL, 'Teacher preview', VALUE_DEFAULT, false),
                 'canstart' => new external_value(

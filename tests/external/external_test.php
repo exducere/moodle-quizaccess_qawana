@@ -34,6 +34,7 @@ defined('MOODLE_INTERNAL') || die();
  * @covers     \quizaccess_qawana\external\get_exams
  * @covers     \quizaccess_qawana\external\get_identity_status
  * @covers     \quizaccess_qawana\external\get_launch_status
+ * @covers     \quizaccess_qawana\external\renew_access
  */
 final class external_test extends \advanced_testcase {
     /**
@@ -118,6 +119,54 @@ final class external_test extends \advanced_testcase {
         $this->assertSame('', $answer['student']['email']);
         $this->assertSame($student->firstname, $answer['student']['firstname']);
         $this->assertCount(1, $answer['exams']);
+        unset($_GET['wstoken']);
+    }
+
+    public function test_renew_access_from_the_app(): void {
+        global $CFG, $DB;
+        require_once($CFG->dirroot . '/question/engine/lib.php');
+        [$student, $launch] = $this->launch();
+        $CFG->enablewebservices = 1;
+        $CFG->webserviceprotocols = 'rest';
+        assign_capability('webservice/rest:use', CAP_ALLOW, $CFG->defaultuserroleid, \context_system::instance()->id, true);
+        // The app can call it: it is in its service.
+        $service = $DB->get_field('external_services', 'id', ['shortname' => launcher::SERVICE], MUST_EXIST);
+        $this->assertTrue($DB->record_exists('external_services_functions', ['externalserviceid' => $service,
+            'functionname' => 'quizaccess_qawana_renew_access']));
+
+        $usage = \question_engine::make_questions_usage_by_activity('mod_quiz', \context_module::instance($launch->cmid));
+        $usage->set_preferred_behaviour('deferredfeedback');
+        \question_engine::save_questions_usage_by_activity($usage);
+        $DB->insert_record('quiz_attempts', (object) [
+            'quiz' => $launch->quizid, 'userid' => $student->id, 'attempt' => 1, 'uniqueid' => $usage->get_id(), 'layout' => '',
+            'currentpage' => 0, 'preview' => 0, 'state' => 'inprogress', 'timestart' => time(), 'timefinish' => 0,
+            'timemodified' => time(), 'timecheckstate' => null,
+        ]);
+        $_GET['wstoken'] = launcher::issue_ws_token($student, $launch)['wstoken'];
+        $this->setUser($student);
+        $answer = external_api::clean_returnvalue(renew_access::execute_returns(), renew_access::execute());
+        $this->assertEqualsWithDelta(6 * HOURSECS, $answer['secondsleft'], 5);
+        $expires = $DB->get_field('quizaccess_qawana_launch', 'timeexpires', ['id' => $launch->id]);
+        $this->assertEquals($answer['validuntil'], $expires);
+
+        // A hidden quiz is as closed for this as for the rest of Moodle.
+        set_coursemodule_visible($launch->cmid, 0);
+        \course_modinfo::clear_instance_cache();
+        try {
+            renew_access::execute();
+            $this->fail('should have been rejected');
+        } catch (\moodle_exception $e) {
+            $this->assertNotSame('renew_max', $e->errorcode);
+        }
+        set_coursemodule_visible($launch->cmid, 1);
+        // Neither can someone else with that token.
+        $this->setUser($this->getDataGenerator()->create_user());
+        try {
+            renew_access::execute();
+            $this->fail('should have been rejected');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('invalidentry', $e->errorcode);
+        }
         unset($_GET['wstoken']);
     }
 }

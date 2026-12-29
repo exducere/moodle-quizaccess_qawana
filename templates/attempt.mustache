@@ -28,9 +28,10 @@
         "attemptno": 1, "started": "2 December", "finished": "2 December", "state": "Finished",
         "grade": "48.00 / 60.00", "risk": 35, "risklevel": "minor",
         "count": 1, "timelinestatus": "serious", "timelinestatustext": "Serious incidents", "hastimeline": true,
-        "timeline": [{"time": "23:56", "fulltime": "2/12/26 23:56:10", "name": "Face cut off", "level": "serious",
-            "serious": true, "question": "Question 3", "hasphotos": true,
-            "photos": [{"url": "#", "label": "Camera"}, {"url": "#", "label": "Screen"}]}],
+        "timeline": {"hasquestions": true, "canfilter": false, "items": [
+            {"milestone": {"time": "23:40", "fulltime": "2/12/26 23:40:10", "icon": "", "title": "Qawana started"} },
+            {"question": {"number": 1, "title": "Question 1", "summary": "23:56", "branches": [
+                {"time": "23:56", "fulltime": "2/12/26 23:56:10", "icon": "", "tone": "ok", "title": "Answer saved"}]} }]},
         "canannul": true, "action": "#", "sesskey": "x", "cmid": 5, "attemptid": 9, "maxgrade": "60", "maxgradelabel": "60.00", "step": "0.01"
     }
 }}
@@ -117,27 +118,6 @@
         </div>
     </details>
 
-    {{#hasbackup}}
-    <section class="qawana-panel qawana-backup mb-4">
-        <h3 class="qawana-panel-title">{{#str}} backupsection, quizaccess_qawana {{/str}} <span class="qawana-muted">({{backupcount}})</span></h3>
-        <p class="qawana-muted">{{#str}} backuphelp, quizaccess_qawana {{/str}}</p>
-        {{#backup}}
-        <h4 class="qawana-backup-question">{{title}}</h4>
-        <div class="qawana-space-grid">
-            {{#photos}}
-            {{#url}}
-            <a class="qawana-space-photo" href="{{url}}" target="_blank" rel="noopener">
-                <img src="{{url}}" alt="{{title}} · {{caption}}" loading="lazy">
-                <span>{{caption}}</span>
-            </a>
-            {{/url}}
-            {{^url}}<div class="qawana-space-photo qawana-muted"><span>{{caption}} · {{#str}} evidencepending, quizaccess_qawana {{/str}}</span></div>{{/url}}
-            {{/photos}}
-        </div>
-        {{/backup}}
-    </section>
-    {{/hasbackup}}
-
     {{#haspolicy}}
     <details class="qawana-panel qawana-fold qawana-policy mb-4">
         <summary class="qawana-fold-head d-flex align-items-center justify-content-between">
@@ -173,34 +153,7 @@
             <h3 class="qawana-panel-title">{{#str}} timelinecount, quizaccess_qawana, {{count}} {{/str}}</h3>
             <span class="qawana-timeline-status qawana-timeline-status-{{timelinestatus}}">{{timelinestatustext}}</span>
         </header>
-        {{#hastimeline}}
-        <ul class="qawana-timeline">
-            {{#timeline}}
-            <li class="qawana-timeline-item qawana-timeline-{{level}}">
-                <span class="qawana-timeline-time" title="{{fulltime}}">{{time}}</span>
-                <span class="qawana-timeline-axis"><i></i></span>
-                <div class="qawana-timeline-body">
-                    <div class="qawana-timeline-name{{#serious}} is-serious{{/serious}}">{{name}}</div>
-                    {{#question}}<div class="qawana-timeline-sub">{{question}}</div>{{/question}}
-                    {{#note}}<div class="qawana-timeline-sub">{{note}}</div>{{/note}}
-                    {{#policy}}<div class="qawana-timeline-sub">{{policy}}</div>{{/policy}}
-                    {{#videoat}}<div class="qawana-timeline-sub qawana-timeline-video">{{#videourl}}<a href="{{videourl}}" target="_blank" rel="noopener">{{videoat}}</a>{{/videourl}}{{^videourl}}{{videoat}}{{/videourl}}</div>{{/videoat}}
-                    {{#pending}}<div class="qawana-timeline-sub">{{pending}}</div>{{/pending}}
-                    {{#hasphotos}}
-                    <div class="qawana-timeline-photos">
-                        {{#photos}}
-                        <a class="qawana-timeline-photo{{#space}} is-space{{/space}}" href="{{url}}" target="_blank" rel="noopener">
-                            <img src="{{url}}" alt="{{label}} · {{name}}" loading="lazy">
-                            <span>{{label}}</span>
-                        </a>
-                        {{/photos}}
-                    </div>
-                    {{/hasphotos}}
-                </div>
-            </li>
-            {{/timeline}}
-        </ul>
-        {{/hastimeline}}
+        {{#hastimeline}}{{#timeline}}{{> quizaccess_qawana/timeline }}{{/timeline}}{{/hastimeline}}
         {{^hastimeline}}{{^error}}<div class="qawana-empty">{{#str}} timelineempty, quizaccess_qawana {{/str}}</div>{{/error}}{{/hastimeline}}
     </section>
 
@@ -265,4 +218,28 @@
         </form>
     </dialog>
     {{/canrelease}}
+    {{#canignore}}
+    <dialog id="qawana-ignore-dialog" class="qawana-dialog" aria-labelledby="qawana-ignore-title">
+        <form method="post" action="{{ignoreaction}}">
+            <input type="hidden" name="sesskey" value="{{sesskey}}">
+            <input type="hidden" name="cmid" value="{{cmid}}">
+            <input type="hidden" name="attemptid" value="{{attemptid}}">
+            <input type="hidden" name="session" value="">
+            <input type="hidden" name="type" value="">
+            <input type="hidden" name="occurredat" value="">
+            <input type="hidden" name="ordinal" value="">
+            <input type="hidden" name="anchor" value="">
+            <h3 id="qawana-ignore-title">{{#str}} ignoretitle, quizaccess_qawana {{/str}}</h3>
+            <p class="qawana-dialog-subject" data-qawana-ignorelabel></p>
+            <p class="qawana-muted">{{#str}} ignoreintro, quizaccess_qawana {{/str}}</p>
+            <label for="qawana-ignore-reason">{{#str}} ignorereason, quizaccess_qawana {{/str}} <span class="text-danger">*</span></label>
+            <textarea id="qawana-ignore-reason" name="reason" class="form-control" rows="4" required minlength="5" maxlength="{{reasonmax}}"
+                      placeholder="{{#str}} ignorereasonplaceholder, quizaccess_qawana {{/str}}"></textarea>
+            <div class="qawana-dialog-actions">
+                <button type="submit" formmethod="dialog" formnovalidate class="btn btn-secondary">{{#str}} cancel {{/str}}</button>
+                <button type="submit" class="btn qawana-btn-primary">{{#str}} ignorebutton, quizaccess_qawana {{/str}}</button>
+            </div>
+        </form>
+    </dialog>
+    {{/canignore}}
 </div>

@@ -117,8 +117,9 @@ class ui {
         }
         if (
             in_array($type, ['clock_skew', 'multiple_input_devices', 'input_device_connected', 'input_device_disconnected',
+                'forbidden_app', 'window_over_exam', 'app_hold_cleared',
                 'glasses_declared'], true)
-                && !empty($d->label)
+                && !empty($d->label) && !isset($d->glasses)
         ) {
             return s($d->label);
         }
@@ -130,6 +131,31 @@ class ui {
                 'when' => get_string(($d->phase ?? '') === 'during_exam' ? 'incidentdesc_multiple_displays_during'
                     : 'incidentdesc_multiple_displays_before', 'quizaccess_qawana'),
             ]);
+        }
+        if ($type === 'glasses_declared' && isset($d->glasses)) {
+            return get_string($d->glasses ? 'event_glasses_yes' : 'event_glasses_no', 'quizaccess_qawana');
+        }
+        if ($type === 'equipment_pending') {
+            $exit = ($d->phase ?? '') === 'exit';
+            if (($d->step ?? '') === 'photo') {
+                return get_string($exit ? 'event_photo_exit' : 'event_photo_pending', 'quizaccess_qawana');
+            }
+            return get_string($exit ? 'event_equipment_exit' : 'event_equipment_pending', 'quizaccess_qawana');
+        }
+        if ($type === 'exam_open_failed' && in_array($d->outcome ?? '', ['waiting', 'crashed', 'continued'], true)) {
+            return get_string('event_exam_open_' . $d->outcome, 'quizaccess_qawana');
+        }
+        if ($type === 'liveness_challenge' && !in_array($event->severity ?? '', report::SEVERITIES, true)) {
+            return get_string('timelineliveness', 'quizaccess_qawana');
+        }
+        if ($type === 'answer_snapshot') {
+            return get_string(
+                ($d->reason ?? '') === 'submit' ? 'timelinesubmitcapture' : 'timelineanswercapture',
+                'quizaccess_qawana'
+            );
+        }
+        if ($type === 'student_exit' && ($d->cause ?? '') === 'media_lost') {
+            return get_string('event_student_exit_media', 'quizaccess_qawana');
         }
         if ($type === 'biometric_review') {
             return get_string(($event->status ?? $d->status ?? '') === 'approved' ? 'event_biometric_approved'
@@ -191,6 +217,25 @@ class ui {
                 && !empty($d->device)
         ) {
             $text = get_string('incidentdesc_' . $incident->type, 'quizaccess_qawana', hardware::input_device($d->device));
+        } else if (in_array($incident->type, ['forbidden_app', 'window_over_exam'], true) && !empty($d->apps)) {
+            // Applications during the exam: which ones and whether the exam was paused.
+            $names = array_map(
+                fn($x) => s($x->name ?? '') . (!empty($x->reason) ? ' (' . s($x->reason) . ')' : ''),
+                (array) $d->apps
+            );
+            $text = get_string(
+                'incidentdesc_' . $incident->type . (empty($d->blocked) ? '_logged' : '_blocked'),
+                'quizaccess_qawana',
+                implode(', ', $names)
+            );
+        } else if (in_array($incident->type, ['virtual_machine', 'remote_session'], true) && isset($d->confirmed)) {
+            // Virtual machine or remote desktop: a single sign is only informative.
+            $how = !$d->confirmed ? '_suspected' : (empty($d->blocked) ? '_logged' : '_blocked');
+            $text = get_string(
+                'incidentdesc_' . $incident->type . $how,
+                'quizaccess_qawana',
+                !empty($d->product) ? s($d->product) : '-'
+            );
         } else if ($incident->type === 'liveness_challenge' && !empty($d->gesture)) {
             $text = get_string('incidentdesc_liveness_challenge', 'quizaccess_qawana');
         } else if ($sm->string_exists('incidentdesc_' . $incident->type, 'quizaccess_qawana')) {

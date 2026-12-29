@@ -58,6 +58,7 @@ class provider implements
             'biometrics' => 'privacy:metadata:qawana:biometrics',
             'hardware' => 'privacy:metadata:qawana:hardware',
             'supportreports' => 'privacy:metadata:qawana:supportreports',
+            'ignoredby' => 'privacy:metadata:qawana:ignoredby',
         ], 'privacy:metadata:qawana');
         $collection->add_external_location_link('qawana_recordings', [
             'userid' => 'privacy:metadata:qawana_recordings:userid',

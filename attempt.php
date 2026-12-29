@@ -27,8 +27,10 @@ require(__DIR__ . '/../../../../config.php');
 use mod_quiz\quiz_attempt;
 use quizaccess_qawana\local\annulment;
 use quizaccess_qawana\local\group_access;
+use quizaccess_qawana\local\ignored;
 use quizaccess_qawana\local\page;
 use quizaccess_qawana\local\report;
+use quizaccess_qawana\local\timeline_view;
 use quizaccess_qawana\local\ui;
 
 // Moodle 4.1: declares the 4.2+ class names used below.
@@ -63,12 +65,12 @@ try {
     }
     $incidents = $row ? $report->incidents($row->sessions) : [];
     $events = $row ? $report->timeline($row->sessions) : [];
-    $snapshots = $row ? $report->snapshots($row->sessions) : [];
+    $openedat = $row ? $report->opened_at($row->sessions, $events) : null;
 } catch (moodle_exception $e) {
     $error = $e->getMessage();
     $incidents = [];
     $events = [];
-    $snapshots = [];
+    $openedat = null;
 }
 
 // Attempt without Qawana sessions (or the service did not answer): still shown so it can be annulled.
@@ -83,74 +85,16 @@ if ($userid) {
 }
 $user = $row->user ?? \core_user::get_user($userid);
 
-// Timeline like the one in the Qawana dashboard: every event in order, serious ones in
-// bold, with the camera and screen photo of each incident and the room photos.
-$timeline = [];
-// Lab profile: minute of the exam recording where each incident can be seen, linked to the player.
-$canviewrec = has_capability(quizaccess_qawana\local\recordings::capability('view'), $context);
+// Timeline like the one in the Qawana dashboard: the steps before the exam and, for each question,
+// everything that happened in it with the capture of what was answered.
 $recattemptid = (int) ($row->attemptid ?? $attempt->id ?? 0);
-$evlink = fn($session, $id) => (new moodle_url(
-    '/mod/quiz/accessrule/qawana/evidence.php',
-    ['cmid' => $cmid, 'session' => $session, 'id' => $id, 'attemptid' => $row->attemptid ?? 0]
-))->out(false);
-foreach ($events as $ev) {
-    // Computer lab profile: recorded without interrupting the student (orange, not counted).
-    $lab = !empty($ev->details->lab);
-    $level = $lab ? 'lab' : ui::event_level($ev->severity);
-    $photos = [];
-    if ($ev->camera) {
-        $photos[] = ['url' => $evlink($ev->session_id, $ev->camera), 'label' => get_string('timelinecamera', 'quizaccess_qawana')];
-    }
-    if ($ev->screen) {
-        $photos[] = ['url' => $evlink($ev->session_id, $ev->screen), 'label' => get_string('timelinescreen', 'quizaccess_qawana')];
-    }
-    if ($ev->type === 'environment_photos') {
-        foreach (['front', 'back', 'left', 'right'] as $side) {
-            $photos[] = [
-                'label' => get_string('space_' . $side, 'quizaccess_qawana'),
-                'url' => (new moodle_url(
-                    '/mod/quiz/accessrule/qawana/environment.php',
-                    ['cmid' => $cmid, 'session' => $ev->session_id, 'side' => $side]
-                ))->out(false),
-                'space' => true,
-            ];
-        }
-    }
-    $ctx = $ev->details->context ?? null;
-    $question = isset($ctx->question) ? get_string('incidentquestion', 'quizaccess_qawana', (int) $ctx->question)
-        . ((($ctx->app_focused ?? null) === false) ? ' · ' . get_string('timelinenotfocused', 'quizaccess_qawana') : '') : null;
-    $videoat = null;
-    $videourl = null;
-    // The app only sends it when the exam video is uploaded (Lab, Monitor only).
-    if (isset($ev->details->video_offset_ms) && is_numeric($ev->details->video_offset_ms)) {
-        $secs = max(0, (int) floor($ev->details->video_offset_ms / 1000));
-        $videoat = get_string('timelinevideoat', 'quizaccess_qawana', sprintf('%d:%02d', intdiv($secs, 60), $secs % 60));
-        if ($canviewrec && $recattemptid) {
-            $videourl = (new moodle_url('/mod/quiz/accessrule/qawana/recording.php', [
-                'cmid' => $cmid, 'attemptid' => $recattemptid, 'action' => 'view', 'source' => 'desktop',
-                'at' => $secs, 'sesskey' => sesskey(),
-            ]))->out(false);
-        }
-    }
-    $note = $ev->note ?? (($ev->type === 'incident_acknowledged' && !empty($ev->details->label)) ? s($ev->details->label) : null);
-    $timeline[] = [
-        'time' => userdate($ev->occurred_at, get_string('strftimetime24', 'core_langconfig')),
-        'fulltime' => userdate($ev->occurred_at, get_string('strftimedatetimeaccurate', 'core_langconfig')),
-        'name' => ui::event_name($ev),
-        'level' => $level,
-        'serious' => $level === 'serious',
-        'question' => $question,
-        'note' => $note,
-        'policy' => $lab ? get_string('timelinelab', 'quizaccess_qawana')
-            : ($ev->incident && (($ev->details->policy_action ?? null) === 'log')
-            ? get_string('policy_loggedonly', 'quizaccess_qawana') : null),
-        'videoat' => $videoat,
-        'videourl' => $videourl,
-        'photos' => $photos,
-        'hasphotos' => !empty($photos),
-        'pending' => ($ev->incident || $lab) && $ev->pending ? get_string('evidencepending', 'quizaccess_qawana') : null,
-    ];
-}
+$canignore = has_capability(ignored::CAPABILITY, $context) && empty($row->preview);
+$timeline = (new timeline_view(
+    $cmid,
+    $recattemptid,
+    has_capability(quizaccess_qawana\local\recordings::capability('view'), $context),
+    $canignore
+))->export($events, $openedat);
 $serious = count(array_filter($events, fn($e) => $e->incident && ui::event_level($e->severity) === 'serious'));
 $minor = count(array_filter($events, fn($e) => $e->incident)) - $serious;
 
@@ -229,32 +173,6 @@ if ($space) {
     }
 }
 
-// Answer backup: a capture of each question when it changes, on leaving and on submit.
-$backup = [];
-$backupcount = 0;
-foreach ($snapshots as $q => $list) {
-    $photos = [];
-    foreach ($list as $snap) {
-        $reason = in_array($snap->reason, ['answer', 'leave', 'submit'], true) ? $snap->reason : 'answer';
-        $caption = get_string('backupreason_' . $reason, 'quizaccess_qawana') . ' · '
-            . userdate($snap->time, get_string('strftimedatetimeaccurate', 'core_langconfig'));
-        $photos[] = [
-            'caption' => $caption,
-            'url' => $snap->evidence_id ? (new moodle_url('/mod/quiz/accessrule/qawana/evidence.php', [
-                'cmid' => $cmid,
-                'session' => $snap->session_id,
-                'id' => $snap->evidence_id,
-                'attemptid' => $row->attemptid ?? 0,
-            ]))->out(false) : null,
-        ];
-        $backupcount++;
-    }
-    $backup[] = [
-        'title' => $q ? get_string('backupquestion', 'quizaccess_qawana', $q) : get_string('backupnoquestion', 'quizaccess_qawana'),
-        'photos' => $photos,
-    ];
-}
-
 $data = [
     'icons' => array_combine(array_keys(ui::ICONS), array_map([ui::class, 'icon'], array_keys(ui::ICONS))),
     'title' => get_string('attemptheading', 'quizaccess_qawana', $user ? fullname($user) : '-'),
@@ -282,7 +200,7 @@ $data = [
     'risk' => $risk,
     'risklevel' => $risk >= 50 ? 'serious' : ($risk > 0 ? 'minor' : 'none'),
     'timeline' => $timeline,
-    'hastimeline' => !empty($timeline),
+    'hastimeline' => !empty($timeline['items']),
     'timelinestatus' => $serious ? 'serious' : ($minor ? 'minor' : 'none'),
     'timelinestatustext' => get_string(
         $serious ? 'timelineserious' : ($minor ? 'timelineminor' : 'timelinenone'),
@@ -300,6 +218,9 @@ $data = [
     'notfinished' => $attempt && !$finished && empty($attempt->preview),
     'preview' => !empty($attempt->preview),
     'action' => (new moodle_url('/mod/quiz/accessrule/qawana/annul.php'))->out(false),
+    'canignore' => $canignore && $incidents,
+    'ignoreaction' => (new moodle_url('/mod/quiz/accessrule/qawana/ignore.php'))->out(false),
+    'reasonmax' => ignored::REASON_MAX,
     'sesskey' => sesskey(),
     'cmid' => $cmid,
     'attemptid' => $attempt->id ?? 0,
@@ -313,9 +234,6 @@ $data = [
     'spacephotos' => $spacephotos,
     'spacetime' => $space ? userdate($space->at, get_string('strftimedatetimeshort', 'core_langconfig')) : null,
     'nospace' => empty($spacephotos) && !empty($row->sessions),
-    'backup' => $backup,
-    'hasbackup' => !empty($backup),
-    'backupcount' => $backupcount,
     'policyrows' => $policyrows,
     'haspolicy' => !empty($policyrows),
     'hardware' => quizaccess_qawana\local\hardware::rows($hardware),

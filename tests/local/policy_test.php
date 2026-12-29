@@ -111,6 +111,31 @@ final class policy_test extends \advanced_testcase {
         $this->assertSame('architectural', $q['background']);
     }
 
+    public function test_apps_during_by_profile(): void {
+        $this->resetAfterTest();
+        // The kiosk blocks by default in every profile (2026-12-23).
+        foreach (policy::PROFILES as $profile) {
+            $this->assertSame('block', policy::effective(policy::encode($profile, []), [])['apps_during'], $profile);
+        }
+        $this->assertNull(policy::clean_value('apps_during', 'warn'));
+        // The teacher can change it and the institution can lock it.
+        $json = policy::encode('strict', ['apps_during' => 'log']);
+        $this->assertSame('log', policy::effective($json, [])['apps_during']);
+        $this->assertSame('block', policy::effective($json, ['apps_during' => 'block'])['apps_during']);
+    }
+
+    public function test_vm_remote_by_profile(): void {
+        $this->resetAfterTest();
+        // The kiosk blocks by default in every profile (2026-12-23).
+        foreach (policy::PROFILES as $profile) {
+            $this->assertSame('block', policy::effective(policy::encode($profile, []), [])['vm_remote'], $profile);
+        }
+        $this->assertNull(policy::clean_value('vm_remote', 'warn'));
+        $json = policy::encode('monitor', ['vm_remote' => 'off']);
+        $this->assertSame('off', policy::effective($json, [])['vm_remote']);
+        $this->assertSame('block', policy::effective($json, ['vm_remote' => 'block'])['vm_remote']);
+    }
+
     public function test_lab_profile(): void {
         $this->resetAfterTest();
         $lab = policy::effective(policy::encode('lab', []), []);

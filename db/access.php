@@ -46,6 +46,17 @@ $capabilities = [
             'manager' => CAP_ALLOW,
         ],
     ],
+    // Ignore an incident, explaining why: it stops counting and the Qawana dashboard shows it.
+    'quizaccess/qawana:ignoreincidents' => [
+        'riskbitmask' => RISK_PERSONAL,
+        'captype' => 'write',
+        'contextlevel' => CONTEXT_MODULE,
+        'archetypes' => [
+            'editingteacher' => CAP_ALLOW,
+            'manager' => CAP_ALLOW,
+        ],
+        'clonepermissionsfrom' => 'quizaccess/qawana:annulattempts',
+    ],
     // Watch the side recording (second camera) of an attempt. The "Qawana reviewer" role has it.
     'quizaccess/qawana:viewrecordings' => [
         'riskbitmask' => RISK_PERSONAL,

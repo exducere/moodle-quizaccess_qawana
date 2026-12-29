@@ -1,0 +1,88 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template quizaccess_qawana/timeline
+
+    Attempt timeline: steps before the exam, one group per question and the submission.
+
+    Example context (json):
+    {
+        "hasquestions": true, "canfilter": true, "filterlabel": "With incidents (1)",
+        "items": [
+            {"milestone": {"time": "23:40", "fulltime": "2/12/26 23:40:10", "icon": "", "title": "Qawana started"} },
+            {"steps": {"branches": [
+                {"time": "23:45", "fulltime": "2/12/26 23:45:10", "icon": "", "tone": "info", "title": "Equipment check",
+                    "status": {"class": "ok", "text": "Completed"}, "haslines": true,
+                    "lines": [{"icon": "", "text": "Camera: not confirmed yet", "time": "23:45"}]}]} },
+            {"question": {"number": 1, "title": "Question 1", "summary": "1 incident", "hasincidents": true,
+                "status": {"class": "ok", "text": "Answered"}, "branches": [
+                {"time": "23:56", "fulltime": "2/12/26 23:56:10", "icon": "", "tone": "serious",
+                    "event": {"name": "Face cut off", "serious": true, "notes": ["Qawana was not in the foreground"]} }]} },
+            {"row": {"time": "23:59", "fulltime": "2/12/26 23:59:10", "name": "Report marked as reviewed", "level": "info"} }
+        ]
+    }
+}}
+<div class="qawana-timeline-groups" data-qawana-timeline>
+    {{#hasquestions}}
+    <div class="qawana-timeline-filters">
+        {{#canfilter}}
+        <button type="button" class="btn btn-sm qawana-timeline-chip" data-qawana-filter="all" aria-pressed="true">{{#str}} timelineall, quizaccess_qawana {{/str}}</button>
+        <button type="button" class="btn btn-sm qawana-timeline-chip" data-qawana-filter="incidents" aria-pressed="false">{{filterlabel}}</button>
+        {{/canfilter}}
+        <button type="button" class="btn btn-sm btn-link" data-qawana-foldall><span data-qawana-when="open">{{#str}} timelinecollapse, quizaccess_qawana {{/str}}</span><span data-qawana-when="closed" hidden>{{#str}} timelineexpand, quizaccess_qawana {{/str}}</span></button>
+    </div>
+    {{/hasquestions}}
+    <ul class="qawana-timeline">
+        {{#items}}
+        {{#milestone}}
+        <li class="qawana-timeline-item qawana-timeline-milestone">
+            <span class="qawana-timeline-time" title="{{fulltime}}">{{time}}</span>
+            <span class="qawana-timeline-node">{{{icon}}}</span>
+            <div class="qawana-timeline-body">
+                <div><strong>{{title}}</strong>{{#extra}} <span>{{extra}}</span>{{/extra}}</div>
+                {{#event}}{{> quizaccess_qawana/timeline_event }}{{/event}}
+            </div>
+        </li>
+        {{/milestone}}
+        {{#steps}}
+        <li class="qawana-timeline-group qawana-timeline-steps">
+            <ul class="qawana-timeline-branches">{{#branches}}{{> quizaccess_qawana/timeline_branch }}{{/branches}}</ul>
+        </li>
+        {{/steps}}
+        {{#question}}
+        <li class="qawana-timeline-group qawana-timeline-question{{#hasincidents}} has-incidents{{/hasincidents}}">
+            <details open>
+                <summary>
+                    <span class="qawana-timeline-number" aria-hidden="true">{{number}}</span>
+                    <strong>{{title}}</strong>
+                    {{#status}}<span class="qawana-timeline-chipstate is-{{class}}">{{text}}</span>{{/status}}
+                    <span class="qawana-timeline-summary">{{summary}}</span>
+                </summary>
+                <ul class="qawana-timeline-branches">{{#branches}}{{> quizaccess_qawana/timeline_branch }}{{/branches}}</ul>
+            </details>
+        </li>
+        {{/question}}
+        {{#row}}
+        <li class="qawana-timeline-item qawana-timeline-row qawana-tone-{{level}}">
+            <span class="qawana-timeline-time" title="{{fulltime}}">{{time}}</span>
+            <span class="qawana-timeline-node"></span>
+            <div class="qawana-timeline-body">{{> quizaccess_qawana/timeline_event }}</div>
+        </li>
+        {{/row}}
+        {{/items}}
+    </ul>
+</div>

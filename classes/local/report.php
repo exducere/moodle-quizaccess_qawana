@@ -41,7 +41,9 @@ class report {
         'recording_started', 'attempt_submitted', 'incident_acknowledged', 'instructions_accepted',
         'exam_info_confirmed', 'equipment_check', 'answers_synced', 'glasses_declared',
         // Backup capture of each question, also in exams without incidents.
-        'answer_snapshot'];
+        'answer_snapshot',
+        // What held back the equipment check, and an exam that took long to open.
+        'equipment_pending', 'exam_open_failed'];
 
     /** @var string[] Severities that count as an incident. */
     const SEVERITIES = ['critical', 'high', 'medium'];
@@ -276,6 +278,16 @@ class report {
     }
 
     /**
+     * Key of a session in the "sessionreport" cache.
+     *
+     * @param string $sessionid
+     * @return string
+     */
+    public static function cache_key(string $sessionid): string {
+        return preg_replace('/[^a-zA-Z0-9_]/', '_', $sessionid);
+    }
+
+    /**
      * Report of a session (events and evidence), with a short cache.
      *
      * @param string $sessionid
@@ -284,7 +296,7 @@ class report {
      */
     public function session_report(string $sessionid, bool $fresh = false): \stdClass {
         $cache = \cache::make('quizaccess_qawana', 'sessionreport');
-        $key = preg_replace('/[^a-zA-Z0-9_]/', '_', $sessionid);
+        $key = self::cache_key($sessionid);
         $data = $fresh ? false : $cache->get($key);
         if ($data === false) {
             $data = $this->client()->get_report($sessionid);
@@ -360,13 +372,14 @@ class report {
     }
 
     /**
-     * Timeline of the sessions of a row, as in the Qawana dashboard: every event in order
-     * (except the backup captures, which have their own section), each with its camera and
-     * screen photo if uploaded.
+     * Timeline of the sessions of a row, as in the Qawana dashboard: every event in order, each with
+     * its camera and screen photo if uploaded. {@see timeline::group()} splits them by question.
      *
      * @param \stdClass[] $sessions
-     * @return \stdClass[] session_id, type, severity, occurred_at, details, incident (bool), camera, screen,
-     *     pending, missing
+     * @return \stdClass[] session_id, type, severity, occurred_at, received_at (server time), details, status,
+     *     matched, incident (bool), camera, screen, highlight, captures (evidence ids of an answer backup capture, null
+     *     if not uploaded yet), pending, missing, order (arrival), ordinal (position among the events of the session
+     *     with the same type and time, which is how the service identifies them), resolved (object or null)
      */
     public function timeline(array $sessions): array {
         $out = [];
@@ -378,15 +391,21 @@ class report {
                     $uploaded[$ev->kind . ':' . $ev->sha256] = $ev->evidence_id;
                 }
             }
+            $same = [];
             foreach ($rep->events ?? [] as $e) {
-                if (($e->type ?? '') === 'answer_snapshot') {
-                    continue;
-                }
-                $camera = $screen = null;
+                $key = ($e->type ?? '') . ':' . ($e->occurred_at ?? 0);
+                $same[$key] = ($same[$key] ?? -1) + 1;
+                $camera = $screen = $highlight = null;
                 $pending = false;
+                $captures = [];
                 foreach ($e->details->evidence ?? [] as $ev) {
                     $id = $uploaded[($ev->kind ?? '') . ':' . ($ev->sha256 ?? '')] ?? null;
-                    if ($id === null) {
+                    if (($e->type ?? '') === 'answer_snapshot') {
+                        $captures[] = $id;
+                    } else if (($ev->kind ?? '') === 'highlight') {
+                        // The frame the AI analysed, with what it marked (covered face, forbidden object).
+                        $highlight = $id;
+                    } else if ($id === null) {
                         $pending = true;
                     } else if (($ev->kind ?? '') === 'webcam_frame') {
                         $camera = $id;
@@ -399,58 +418,43 @@ class report {
                     'type' => (string) ($e->type ?? ''),
                     'severity' => (string) ($e->severity ?? ''),
                     'occurred_at' => (int) ($e->occurred_at ?? 0),
-                    'details' => $e->details ?? new \stdClass(),
+                    'received_at' => (int) ($e->received_at ?? $e->occurred_at ?? 0),
+                    'details' => (object) ($e->details ?? []),
+                    'status' => $e->status ?? null,
+                    'matched' => $e->matched ?? null,
                     'note' => isset($e->note) ? (string) $e->note : null,
                     'incident' => self::is_incident($e),
                     'camera' => $camera,
                     'screen' => $screen,
+                    'highlight' => $highlight,
+                    'captures' => $captures,
                     'pending' => $pending && !$camera && !$screen,
                     'missing' => !empty($e->details->evidence_missing),
+                    'order' => count($out),
+                    'ordinal' => $same[$key],
+                    'resolved' => $e->resolved ?? null,
                 ];
             }
         }
-        usort($out, fn($a, $b) => $a->occurred_at <=> $b->occurred_at);
+        // Events of the same second stay as they arrived (sorting is not stable before PHP 8).
+        usort($out, fn($a, $b) => [$a->occurred_at, $a->order] <=> [$b->occurred_at, $b->order]);
         return $out;
     }
 
     /**
-     * Backup captures of each question (in case the student claims a different answer), grouped
-     * by question number and in order.
+     * When Qawana was opened for these sessions: when the link or the code was used. Without that data,
+     * the time of the first event.
      *
      * @param \stdClass[] $sessions
-     * @return array [question => \stdClass[] session_id, evidence_id (or null if not uploaded yet), reason,
-     *     page, time (server time)]
+     * @param \stdClass[] $events rows from {@see timeline()}
+     * @return int|null
      */
-    public function snapshots(array $sessions): array {
-        $out = [];
+    public function opened_at(array $sessions, array $events): ?int {
+        $times = $events ? [$events[0]->occurred_at] : [];
         foreach ($sessions as $s) {
-            $rep = $this->session_report($s->session_id);
-            $uploaded = [];
-            foreach ($rep->evidence ?? [] as $ev) {
-                if (!empty($ev->uploaded)) {
-                    $uploaded[$ev->kind . ':' . $ev->sha256] = $ev->evidence_id;
-                }
-            }
-            foreach ($rep->events ?? [] as $e) {
-                if (($e->type ?? '') !== 'answer_snapshot') {
-                    continue;
-                }
-                $d = $e->details ?? new \stdClass();
-                foreach ($d->evidence ?? [] as $ev) {
-                    $out[(int) ($d->question ?? 0)][] = (object) [
-                        'session_id' => $s->session_id,
-                        'evidence_id' => $uploaded[($ev->kind ?? '') . ':' . ($ev->sha256 ?? '')] ?? null,
-                        'reason' => (string) ($d->reason ?? ''),
-                        'page' => isset($d->page) ? (int) $d->page : null,
-                        'time' => (int) ($e->received_at ?? $e->occurred_at ?? 0),
-                    ];
-                }
-            }
+            $times[] = (int) ($this->session_report($s->session_id)->opened_at ?? 0);
         }
-        ksort($out);
-        foreach ($out as &$list) {
-            usort($list, fn($a, $b) => $a->time <=> $b->time);
-        }
-        return $out;
+        $times = array_filter($times);
+        return $times ? min($times) : null;
     }
 }

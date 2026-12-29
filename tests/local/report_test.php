@@ -45,12 +45,14 @@ final class report_test extends \advanced_testcase {
         $this->assertTrue(report::is_incident((object) ['type' => 'gaze_away', 'severity' => 'medium']));
         $this->assertFalse(report::is_incident((object) ['type' => 'connection_interrupted', 'severity' => 'low']));
         $this->assertFalse(report::is_incident((object) ['type' => 'answer_snapshot', 'severity' => 'medium']));
+        $this->assertFalse(report::is_incident((object) ['type' => 'equipment_pending', 'severity' => 'medium']));
         $this->assertFalse(report::is_incident((object) ['type' => 'incident_acknowledged', 'severity' => 'high']));
     }
 
     public function test_timeline_names_and_levels(): void {
         $ev = fn($type, $details = []) => (object) ['type' => $type, 'details' => (object) $details];
         $this->assertSame(get_string('event_recording_started', 'quizaccess_qawana'), ui::event_name($ev('recording_started')));
+        $this->assertSame(get_string('event_equipment_pending', 'quizaccess_qawana'), ui::event_name($ev('equipment_pending')));
         $this->assertSame(get_string('incident_face_covered', 'quizaccess_qawana'), ui::event_name($ev('face_covered')));
         $this->assertStringContainsString('cell phone', ui::event_name($ev(
             'forbidden_object',
@@ -58,6 +60,11 @@ final class report_test extends \advanced_testcase {
         )));
         $label = 'Three or more keyboards';
         $this->assertSame($label, ui::event_name($ev('multiple_input_devices', ['label' => $label])));
+        $this->assertSame(
+            get_string('event_student_exit_media', 'quizaccess_qawana'),
+            ui::event_name($ev('student_exit', ['cause' => 'media_lost', 'student_reason' => 'It did not come back']))
+        );
+        $this->assertSame(get_string('incident_student_exit', 'quizaccess_qawana'), ui::event_name($ev('student_exit')));
         $this->assertSame('serious', ui::event_level('high'));
         $this->assertSame('serious', ui::event_level('critical'));
         $this->assertSame('minor', ui::event_level('medium'));

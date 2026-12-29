@@ -23,11 +23,12 @@
  */
 
 /**
- * Creates the "Qawana reviewer" role after the plugin is installed.
+ * Creates the "Qawana reviewer" role and turns on the closing of abandoned attempts after the plugin is installed.
  *
  * @return bool
  */
 function xmldb_quizaccess_qawana_install() {
     \quizaccess_qawana\local\recordings::ensure_reviewer_role();
+    set_config('abandonfrom', time(), 'quizaccess_qawana');
     return true;
 }

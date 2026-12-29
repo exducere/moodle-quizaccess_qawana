@@ -152,5 +152,11 @@ function xmldb_quizaccess_qawana_upgrade($oldversion) {
         }
         upgrade_plugin_savepoint(true, 2026121502, 'quizaccess', 'qawana');
     }
+    if ($oldversion < 2026122401) {
+        // 0.12.1: attempts whose app stopped are finished after 15 minutes. Only those started
+        // from now on: attempts already open stay as they are.
+        set_config('abandonfrom', time(), 'quizaccess_qawana');
+        upgrade_plugin_savepoint(true, 2026122401, 'quizaccess', 'qawana');
+    }
     return true;
 }

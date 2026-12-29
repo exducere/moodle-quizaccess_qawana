@@ -51,6 +51,15 @@ $tasks = [
         'dayofweek' => '*',
     ],
     [
+        // Attempts whose app stopped (computer turned off): finished if nobody comes back in 15 minutes.
+        'classname' => '\\quizaccess_qawana\\task\\finish_abandoned',
+        'minute' => '*',
+        'hour' => '*',
+        'day' => '*',
+        'month' => '*',
+        'dayofweek' => '*',
+    ],
+    [
         // User and quiz names for the Qawana dashboard (exams from before 0.8.0).
         'classname' => '\\quizaccess_qawana\\task\\sync_directory',
         'minute' => 'R',

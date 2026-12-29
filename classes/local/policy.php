@@ -28,7 +28,7 @@ namespace quizaccess_qawana\local;
  * The app receives the resolved configuration ({@see effective()}) from quizaccess_qawana_get_exams
  * and validates it again (same keys and values). Anything not listed here is not configurable:
  * the fixed checks (updates, full screen, single display, identity and liveness at start,
- * virtual cameras, forbidden processes, server time, evidence) do not depend on the quiz.
+ * virtual cameras, forbidden processes before starting, server time, evidence) do not depend on the quiz.
  *
  * @package    quizaccess_qawana
  * @copyright  2026 Exducere Online
@@ -102,6 +102,8 @@ class policy {
             'liveness_during' => ['off', 'low', 'normal', 'high'],
             'identity_every_s' => [20, 60, 300],
             'keys' => ['write', 'write_nav'],
+            'apps_during' => ['block', 'log', 'off'],
+            'vm_remote' => ['block', 'log', 'off'],
             'network' => ['standard', 'reduced'],
             'offline_tolerance_s' => [30, 60, 120, 300],
             'battery_min' => [30, 50, 80, 100],
@@ -127,7 +129,7 @@ class policy {
             'environment' => ['background', 'space_photos', 'second_camera', 'scene_change', 'framing', 'low_light'],
             'identity' => ['liveness_during', 'identity_every_s'],
             'equipment' => ['network', 'offline_tolerance_s', 'battery_min', 'saver_mode'],
-            'exam' => ['incidents', 'keys', 'voice_alerts', 'recording'],
+            'exam' => ['incidents', 'apps_during', 'vm_remote', 'keys', 'voice_alerts', 'recording'],
         ];
     }
 
@@ -151,6 +153,12 @@ class policy {
             'liveness_during' => 'normal',
             'identity_every_s' => 20,
             'keys' => 'write',
+            // Forbidden app or window on top during the exam (2026-12-22): "block" covers the
+            // questions until the student closes it; "log" only records it with evidence.
+            'apps_during' => 'block',
+            // Virtual machine or remote desktop (2026-12-22): "block" does not let the student start
+            // and covers the questions while somebody is connected; "log" only records it.
+            'vm_remote' => 'block',
             'network' => 'standard',
             'offline_tolerance_s' => 60,
             'battery_min' => 50,
@@ -176,8 +184,8 @@ class policy {
                 return array_merge($standard, [
                     'multiple_faces' => 'log', 'voice' => 'log', 'voice_sensitivity' => 'low', 'gaze' => 'log',
                     'gaze_after_s' => 10, 'scene_change' => 'log', 'framing' => 'wide', 'low_light' => 'log',
-                    'liveness_during' => 'low', 'identity_every_s' => 60, 'network' => 'reduced',
-                    'offline_tolerance_s' => 120, 'battery_min' => 30,
+                    'liveness_during' => 'low', 'identity_every_s' => 60,
+                    'network' => 'reduced', 'offline_tolerance_s' => 120, 'battery_min' => 30,
                 ]);
             case 'open_book':
                 return array_merge($standard, ['allowed_objects' => ['book'], 'gaze_after_s' => 10]);

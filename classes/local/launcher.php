@@ -29,6 +29,7 @@ namespace quizaccess_qawana\local;
  *    and renders the questions with the Moodle web service API.
  * 4. ws_request_allowed(): the access rule only allows attempting the quiz
  *    with that token. A browser never can.
+ * 5. renew(): during an open attempt the app asks for more time before the access expires.
  *
  * @package    quizaccess_qawana
  * @copyright  2026 Exducere Online
@@ -37,6 +38,9 @@ namespace quizaccess_qawana\local;
 class launcher {
     /** Lifetime of the launch row: allows re-entering if the webview crashes. */
     const LAUNCH_TTL = 6 * HOURSECS;
+
+    /** Longest life of a launch, counted from its creation, however many times it is renewed. */
+    const LAUNCH_MAX = 12 * HOURSECS;
 
     /** Launches table. */
     const TABLE_LAUNCH = 'quizaccess_qawana_launch';
@@ -248,6 +252,97 @@ class launcher {
     }
 
     /**
+     * Gives more time to the access of the app, so a long exam does not lose it halfway.
+     *
+     * Only the current token of a launch that has not expired, for its own user and quiz, and while the
+     * attempt is open, not annulled and in time. It only changes when the access ends: the time limit,
+     * the closing date and every other rule of the quiz are still checked by Moodle in each request.
+     *
+     * @param string $token Web service token of the app.
+     * @param int $userid
+     * @param int|null $now
+     * @return \stdClass launch row with the new timeexpires
+     * @throws \moodle_exception invalidentry, renew_noattempt, renew_timeover or renew_max
+     */
+    public static function renew(string $token, int $userid, ?int $now = null): \stdClass {
+        global $DB;
+        $now = $now ?? time();
+        $launch = self::launch_for_token($token, $userid, $now);
+        if (!$launch) {
+            throw new \moodle_exception('invalidentry', 'quizaccess_qawana');
+        }
+        $attempts = $DB->get_records_select(
+            'quiz_attempts',
+            "quiz = ? AND userid = ? AND state IN ('inprogress', 'overdue')",
+            [$launch->quizid, $userid],
+            'attempt DESC',
+            'id',
+            0,
+            1
+        );
+        $attempt = reset($attempts);
+        if (!$attempt || annulment::active((int) $attempt->id)) {
+            throw new \moodle_exception('renew_noattempt', 'quizaccess_qawana');
+        }
+        if (self::attempt_time_over((int) $attempt->id, $now)) {
+            throw new \moodle_exception('renew_timeover', 'quizaccess_qawana');
+        }
+        $expires = min($now + self::LAUNCH_TTL, (int) $launch->timecreated + self::LAUNCH_MAX);
+        if ($expires <= (int) $launch->timeexpires) {
+            throw new \moodle_exception('renew_max', 'quizaccess_qawana');
+        }
+        $transaction = $DB->start_delegated_transaction();
+        $DB->set_field('external_tokens', 'validuntil', $expires, ['id' => $launch->wstokenid]);
+        $DB->set_field(self::TABLE_LAUNCH, 'timeexpires', $expires, ['id' => $launch->id]);
+        $transaction->allow_commit();
+        $launch->timeexpires = $expires;
+        return $launch;
+    }
+
+    /**
+     * Is the time of an open attempt over (time limit, closing date and grace period, with overrides)?
+     *
+     * @param int $attemptid
+     * @param int $now
+     * @return bool
+     */
+    private static function attempt_time_over(int $attemptid, int $now): bool {
+        global $CFG;
+        compat::aliases();
+        require_once($CFG->dirroot . '/mod/quiz/locallib.php');
+        $attempt = \mod_quiz\quiz_attempt::create($attemptid);
+        $due = $attempt->get_due_date();
+        if ($due === false) {
+            return false;
+        }
+        $quiz = $attempt->get_quiz();
+        if ($attempt->get_state() === \mod_quiz\quiz_attempt::IN_PROGRESS && $quiz->overduehandling === 'graceperiod') {
+            $due += (int) $quiz->graceperiod;
+        }
+        return $now >= $due;
+    }
+
+    /**
+     * Current launch of this web service token and user.
+     *
+     * @param string $token
+     * @param int $userid
+     * @param int $now
+     * @return \stdClass|null
+     */
+    public static function launch_for_token(string $token, int $userid, int $now): ?\stdClass {
+        global $DB;
+        $tok = $token === '' ? false : $DB->get_record('external_tokens', ['token' => $token, 'userid' => $userid], 'id');
+        return ($tok ? $DB->get_record_select(
+            self::TABLE_LAUNCH,
+            'wstokenid = ? AND userid = ? AND timeexpires > ?',
+            [$tok->id, $userid, $now],
+            '*',
+            IGNORE_MULTIPLE
+        ) : null) ?: null;
+    }
+
+    /**
      * Is the current request from the Qawana app, with the token of this launch?
      *
      * @param int $userid
@@ -301,14 +396,7 @@ class launcher {
      */
     public static function exams_for_token(string $token, int $userid, ?int $now = null): array {
         global $DB;
-        $tok = $token === '' ? false : $DB->get_record('external_tokens', ['token' => $token, 'userid' => $userid], 'id');
-        $launch = $tok ? $DB->get_record_select(
-            self::TABLE_LAUNCH,
-            'wstokenid = ? AND userid = ? AND timeexpires > ?',
-            [$tok->id, $userid, $now ?? time()],
-            '*',
-            IGNORE_MULTIPLE
-        ) : false;
+        $launch = self::launch_for_token($token, $userid, $now ?? time());
         if (!$launch) {
             throw new \moodle_exception('invalidentry', 'quizaccess_qawana');
         }
@@ -335,6 +423,8 @@ class launcher {
                 'courseid' => (int) $course->id,
                 'coursename' => format_string($course->fullname),
                 'launched' => $launched,
+                // How long the student has to come back if the app stops with the attempt open.
+                'resumeminutes' => abandoned::RESUME_MINUTES,
                 // Resolved proctoring configuration (profile, teacher and institution).
                 'policy' => json_encode(policy::effective($required[$qcm->instance]->policy ?? null)),
             ] + $status;

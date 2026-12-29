@@ -1,0 +1,41 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template quizaccess_qawana/timeline_ignore
+
+    "Ignore incident" button of an incident of the timeline or, if it was already ignored, who did it and why.
+
+    Example context (json):
+    {
+        "anchor": "qawana-event-1", "ignorable": false,
+        "ignored": {"who": "Ignored by Ana Perez · 2 December, 23:45", "reason": "They fixed their hair"}
+    }
+}}
+{{#anchor}}
+<div class="qawana-timeline-ignore" id="{{anchor}}">
+    {{#ignorable}}
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-qawana-ignore data-session="{{session}}" data-type="{{type}}"
+            data-occurredat="{{occurredat}}" data-ordinal="{{ordinal}}" data-anchor="{{anchor}}" data-label="{{label}}">{{#str}} ignorebutton, quizaccess_qawana {{/str}}</button>
+    {{/ignorable}}
+    {{#ignored}}
+    <details class="qawana-timeline-ignored">
+        <summary><span class="qawana-timeline-chipstate is-quiet">{{#str}} ignoredbadge, quizaccess_qawana {{/str}}</span> {{who}} <span class="qawana-timeline-reasonlink">{{#str}} viewreason, quizaccess_qawana {{/str}}</span></summary>
+        <p>{{reason}}</p>
+    </details>
+    {{/ignored}}
+</div>
+{{/anchor}}

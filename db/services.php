@@ -35,6 +35,12 @@ $functions = [
         'type' => 'read',
         'services' => ['quizaccess_qawana_app'],
     ],
+    'quizaccess_qawana_renew_access' => [
+        'classname' => \quizaccess_qawana\external\renew_access::class,
+        'description' => 'More time for the access of the app during an open attempt.',
+        'type' => 'write',
+        'services' => ['quizaccess_qawana_app'],
+    ],
     'quizaccess_qawana_get_launch_status' => [
         'classname' => \quizaccess_qawana\external\get_launch_status::class,
         'description' => 'Whether the app has used the code shown to the student or the attempt has finished.',
@@ -55,6 +61,7 @@ $services = [
         'functions' => [
             'core_webservice_get_site_info',
             'quizaccess_qawana_get_exams',
+            'quizaccess_qawana_renew_access',
             'mod_quiz_get_quizzes_by_courses',
             'mod_quiz_view_quiz',
             'mod_quiz_get_quiz_access_information',

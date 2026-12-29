@@ -1,0 +1,42 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template quizaccess_qawana/timeline_branch
+
+    A step before the exam or something that happened in a question.
+
+    Example context (json):
+    {
+        "time": "23:45", "fulltime": "2/12/26 23:45:10", "icon": "", "tone": "info", "title": "Equipment check",
+        "status": {"class": "ok", "text": "Completed"}, "haslines": true,
+        "lines": [{"icon": "", "text": "Camera: not confirmed yet", "time": "23:45"}]
+    }
+}}
+<li class="qawana-tone-{{tone}}">
+    <span class="qawana-timeline-time" title="{{fulltime}}">{{time}}</span>
+    <span class="qawana-timeline-link" aria-hidden="true"></span>
+    <span class="qawana-timeline-node">{{{icon}}}</span>
+    <div class="qawana-timeline-body">
+        {{#title}}<div class="qawana-timeline-title">{{title}}{{#status}} <span class="qawana-timeline-chipstate is-{{class}}">{{text}}</span>{{/status}}</div>{{/title}}
+        {{#haslines}}
+        <ul class="qawana-timeline-lines">
+            {{#lines}}<li>{{{icon}}}<div>{{text}} <small>{{time}}</small>{{> quizaccess_qawana/timeline_ignore }}</div></li>{{/lines}}
+        </ul>
+        {{/haslines}}
+        {{#event}}{{> quizaccess_qawana/timeline_event }}{{/event}}
+    </div>
+</li>

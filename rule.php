@@ -265,7 +265,8 @@ class quizaccess_qawana extends access_rule_base {
                         $v = $saved['overrides'][$key];
                         $mform->setDefault($name, is_bool($v) ? (int) $v : $v);
                     }
-                    if (in_array($key, ['space_photos', 'second_camera', 'recording', 'incidents'], true)) {
+                    $withhelp = ['space_photos', 'second_camera', 'recording', 'incidents', 'apps_during', 'vm_remote'];
+                    if (in_array($key, $withhelp, true)) {
                         $mform->addHelpButton($name, 'policy_' . $key, 'quizaccess_qawana');
                     }
                 }

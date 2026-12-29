@@ -268,6 +268,139 @@ final class launcher_test extends \advanced_testcase {
         }
     }
 
+    /**
+     * Open attempt of the student in the quiz.
+     *
+     * @param array $override
+     * @return int attempt id
+     */
+    private function open_attempt(array $override = []): int {
+        global $DB;
+        $usage = \question_engine::make_questions_usage_by_activity('mod_quiz', \context_module::instance($this->cm->id));
+        $usage->set_preferred_behaviour('deferredfeedback');
+        \question_engine::save_questions_usage_by_activity($usage);
+        return $DB->insert_record('quiz_attempts', (object) ($override + [
+            'quiz' => $this->cm->instance, 'userid' => $this->student->id, 'attempt' => 1, 'uniqueid' => $usage->get_id(),
+            'layout' => '', 'currentpage' => 0, 'preview' => 0, 'state' => 'inprogress',
+            'timestart' => time(), 'timefinish' => 0, 'timemodified' => time(), 'timecheckstate' => null,
+        ]));
+    }
+
+    /**
+     * Expects renew() to refuse, without changing the token or the launch.
+     *
+     * @param string $code
+     * @param string $token
+     * @param int $userid
+     * @param int|null $now
+     */
+    private function assert_not_renewed(string $code, string $token, int $userid, ?int $now = null): void {
+        global $DB;
+        $before = [$DB->get_records(launcher::TABLE_LAUNCH), $DB->get_records('external_tokens')];
+        try {
+            launcher::renew($token, $userid, $now);
+            $this->fail('should not have been renewed: ' . $code);
+        } catch (\moodle_exception $e) {
+            $this->assertSame($code, $e->errorcode);
+        }
+        $this->assertEquals($before, [$DB->get_records(launcher::TABLE_LAUNCH), $DB->get_records('external_tokens')]);
+    }
+
+    public function test_renew_during_an_open_attempt(): void {
+        global $DB;
+        $this->enable_webservices();
+        $launch = $this->launch_row($this->student->id, time() + launcher::LAUNCH_TTL);
+        $token = launcher::issue_ws_token($this->student, $launch)['wstoken'];
+        $uid = (int) $this->student->id;
+        $this->open_attempt();
+
+        // Halfway: six more hours, with the same token.
+        $now = $launch->timecreated + 3 * HOURSECS;
+        $renewed = launcher::renew($token, $uid, $now);
+        $this->assertEquals($now + 6 * HOURSECS, $renewed->timeexpires);
+        $this->assertEquals($renewed->timeexpires, $DB->get_field('external_tokens', 'validuntil', ['token' => $token]));
+        $this->assertEquals($renewed->timeexpires, $DB->get_field(launcher::TABLE_LAUNCH, 'timeexpires', ['id' => $launch->id]));
+        $this->assertTrue(launcher::token_allows($token, $uid, (int) $this->cm->id, $launch->timecreated + 8 * HOURSECS));
+
+        // Never beyond 12 hours since the exam was opened, however many times it is asked for.
+        $now = $launch->timecreated + 8 * HOURSECS;
+        $limit = $launch->timecreated + 12 * HOURSECS;
+        $this->assertEquals($limit, launcher::renew($token, $uid, $now)->timeexpires);
+        $this->assert_not_renewed('renew_max', $token, $uid, $now + HOURSECS);
+        $this->assertFalse(launcher::token_allows($token, $uid, (int) $this->cm->id, $limit));
+        // Once expired it cannot come back.
+        $this->assert_not_renewed('invalidentry', $token, $uid, $limit);
+    }
+
+    public function test_renew_needs_own_valid_token(): void {
+        $this->enable_webservices();
+        $launch = $this->launch_row($this->student->id);
+        $token = launcher::issue_ws_token($this->student, $launch)['wstoken'];
+        $uid = (int) $this->student->id;
+        $this->open_attempt();
+        $other = $this->getDataGenerator()->create_user();
+        $this->assert_not_renewed('invalidentry', '', $uid);
+        $this->assert_not_renewed('invalidentry', 'unknown', $uid);
+        $this->assert_not_renewed('invalidentry', $token, (int) $other->id);
+        $this->assert_not_renewed('invalidentry', $token, $uid, (int) $launch->timeexpires);
+    }
+
+    public function test_renew_needs_an_open_attempt_of_that_quiz(): void {
+        global $DB;
+        $this->enable_webservices();
+        $token = launcher::issue_ws_token($this->student, $this->launch_row($this->student->id))['wstoken'];
+        $uid = (int) $this->student->id;
+        $this->assert_not_renewed('renew_noattempt', $token, $uid);
+        // Another quiz, another student or a finished attempt do not count.
+        $gen = $this->getDataGenerator();
+        $quiz = $gen->create_module('quiz', ['course' => $this->cm->course]);
+        $this->open_attempt(['quiz' => $quiz->id]);
+        $this->open_attempt(['userid' => $gen->create_user()->id]);
+        $id = $this->open_attempt(['state' => 'finished', 'timefinish' => time()]);
+        $this->assert_not_renewed('renew_noattempt', $token, $uid);
+        // Nor an annulled one, even if Moodle reopened it.
+        $DB->set_field('quiz_attempts', 'state', 'inprogress', ['id' => $id]);
+        $row = (object) ['quizid' => $this->cm->instance, 'attemptid' => $id, 'userid' => $uid, 'action' => annulment::ANNUL,
+            'reason' => 'reason', 'grade' => 0, 'oldsumgrades' => null, 'newsumgrades' => 0, 'actorid' => 0,
+            'timecreated' => time()];
+        $row->id = $DB->insert_record(annulment::TABLE, $row);
+        $this->assert_not_renewed('renew_noattempt', $token, $uid);
+        $DB->delete_records(annulment::TABLE, ['id' => $row->id]);
+        $this->assertGreaterThan(time() + 5 * HOURSECS, launcher::renew($token, $uid)->timeexpires);
+    }
+
+    public function test_renew_respects_the_time_of_the_quiz(): void {
+        global $DB;
+        $this->enable_webservices();
+        $token = launcher::issue_ws_token($this->student, $this->launch_row($this->student->id))['wstoken'];
+        $uid = (int) $this->student->id;
+        $id = $this->open_attempt(['timestart' => time() - 30 * MINSECS]);
+        $quizid = ['id' => $this->cm->instance];
+
+        // Closed quiz.
+        $DB->set_field('quiz', 'timeclose', time() - 1, $quizid);
+        $this->assert_not_renewed('renew_timeover', $token, $uid);
+        // Time limit reached.
+        $DB->set_field('quiz', 'timeclose', 0, $quizid);
+        $DB->set_field('quiz', 'timelimit', 20 * MINSECS, $quizid);
+        $DB->set_field('quiz', 'overduehandling', 'autosubmit', $quizid);
+        $this->assert_not_renewed('renew_timeover', $token, $uid);
+        // An override with more time counts; so does the grace period, until it ends.
+        $override = $DB->insert_record('quiz_overrides', (object) ['quiz' => $this->cm->instance, 'userid' => $uid,
+            'timelimit' => HOURSECS]);
+        \cache_helper::purge_all();
+        $this->assertGreaterThan(time() + 5 * HOURSECS, launcher::renew($token, $uid)->timeexpires);
+        $DB->delete_records('quiz_overrides', ['id' => $override]);
+        \cache_helper::purge_all();
+        $this->assert_not_renewed('renew_timeover', $token, $uid, time() + MINSECS);
+        $DB->set_field('quiz', 'overduehandling', 'graceperiod', $quizid);
+        $DB->set_field('quiz', 'graceperiod', 15 * MINSECS, $quizid);
+        $this->assertNotEmpty(launcher::renew($token, $uid, time() + MINSECS));
+        $DB->set_field('quiz_attempts', 'state', 'overdue', ['id' => $id]);
+        $this->assertNotEmpty(launcher::renew($token, $uid, time() + 2 * MINSECS));
+        $this->assert_not_renewed('renew_timeover', $token, $uid, time() + 6 * MINSECS);
+    }
+
     public function test_code_state_to_return_to_quiz(): void {
         global $DB;
         $this->enable_webservices();

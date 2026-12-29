@@ -1,0 +1,53 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template quizaccess_qawana/timeline_event
+
+    Name, notes and photos of an event of the timeline.
+
+    Example context (json):
+    {
+        "name": "Face cut off", "serious": true, "notes": ["Qawana was not in the foreground"], "hasphotos": true,
+        "photos": [{"url": "#", "label": "Camera"}, {"url": "#", "label": "Screen"}],
+        "capture": {"url": "#", "caption": "Answer changed"}, "hasearlier": false,
+        "anchor": "qawana-event-1", "ignorable": {"session": "exs_1", "type": "face_covered", "occurredat": 1798040000,
+            "ordinal": 0, "label": "Face covered"}, "ignored": false
+    }
+}}
+{{#name}}<div class="qawana-timeline-name{{#serious}} is-serious{{/serious}}">{{name}}</div>{{/name}}
+{{#notes}}<div class="qawana-timeline-sub">{{.}}</div>{{/notes}}
+{{#videoat}}<div class="qawana-timeline-sub">{{#videourl}}<a href="{{videourl}}" target="_blank" rel="noopener">{{videoat}}</a>{{/videourl}}{{^videourl}}{{videoat}}{{/videourl}}</div>{{/videoat}}
+{{#hasphotos}}
+<div class="qawana-timeline-photos">
+    {{#photos}}
+    <a class="qawana-timeline-photo{{#space}} is-space{{/space}}" href="{{url}}" target="_blank" rel="noopener">
+        <img src="{{url}}" alt="{{label}}" loading="lazy">
+        <span>{{label}}</span>
+    </a>
+    {{/photos}}
+</div>
+{{/hasphotos}}
+{{#capture}}
+<div class="qawana-timeline-photos">{{> quizaccess_qawana/timeline_capture }}</div>
+{{/capture}}
+{{#hasearlier}}
+<details class="qawana-timeline-earlier">
+    <summary>{{earlierlabel}}</summary>
+    <div class="qawana-timeline-photos">{{#earlier}}{{> quizaccess_qawana/timeline_capture }}{{/earlier}}</div>
+</details>
+{{/hasearlier}}
+{{> quizaccess_qawana/timeline_ignore }}
