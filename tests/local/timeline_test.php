@@ -278,7 +278,7 @@ final class timeline_test extends \advanced_testcase {
         $heard = fn(int $time, int $offset) => ['type' => 'talking', 'occurred_at' => $time, 'offset_ms' => $offset];
         $rep = json_decode(json_encode(['session_id' => 's1', 'quiz_id' => $quizobj->get_quizid(), 'evidence' => [], 'events' => [
             ['type' => 'recording_started', 'severity' => 'low', 'occurred_at' => 100],
-            $talking + ['occurred_at' => 130],
+            $talking + ['occurred_at' => 130, 'transcript' => ['text' => 'Dime la <b>cinco</b>', 'confidence' => -0.2]],
             $talking + ['occurred_at' => 160],
             $talking + ['occurred_at' => 200],
         ], 'audio' => [
@@ -311,6 +311,9 @@ final class timeline_test extends \advanced_testcase {
 
         $html = $OUTPUT->render_from_template('quizaccess_qawana/timeline', $data);
         $this->assertSame(2, substr_count($html, 'id=evd_a'));
+        // What was heard, escaped, only where the service sent it.
+        $this->assertSame(1, substr_count($html, 'Dime la &lt;b&gt;cinco&lt;/b&gt;'));
+        $this->assertSame(1, substr_count($html, 'qawana-timeline-transcript'));
         $this->assertSame(1, substr_count($html, get_string('timelineaudiopending', 'quizaccess_qawana')));
         $this->assertSame(2, substr_count($html, get_string('timelineaudiostart', 'quizaccess_qawana')));
         $this->assertSame(2, substr_count($html, 'data-qawana-until="21200"'));

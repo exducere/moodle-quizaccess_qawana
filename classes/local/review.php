@@ -279,6 +279,12 @@ class review {
             return;
         }
 
+        // A voice warning only counts once its audio is turned into words: until then, clean is not known.
+        if (array_sum(array_map(fn($s) => (int) ($s->voice_pending ?? 0), $row->sessions)) && $since < self::EVIDENCE_WAIT) {
+            self::later($check, $now + 60);
+            return;
+        }
+
         if ($check->decision === null) {
             $check->incidents = (int) $row->incident_count;
             $check->decision = $check->incidents > 0 ? 'flagged' : 'clean';

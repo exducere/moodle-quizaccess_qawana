@@ -1151,6 +1151,12 @@
 .qawana-timeline-audio audio[hidden] {
     display: none;
 }
+.qawana-timeline-transcript {
+    margin-top: 0.5rem;
+    max-width: 70ch;
+    overflow-wrap: anywhere;
+}
+
 .qawana-timeline-notices {
     margin-top: .5rem;
 }

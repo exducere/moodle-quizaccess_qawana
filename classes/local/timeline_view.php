@@ -392,6 +392,7 @@ class timeline_view {
             'videourl' => $videourl,
             'photos' => $photos,
             'hasphotos' => !empty($photos),
+            'transcript' => ($ev->transcript ?? '') === '' ? false : self::str('timelinetranscript', $ev->transcript),
             'audios' => $this->audios($ev),
             'review' => $this->review($ev),
         ] + $this->ignoring($ev) + $this->captures([$ev]);

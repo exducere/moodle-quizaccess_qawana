@@ -23,6 +23,7 @@
     {
         "name": "Face cut off", "serious": true, "notes": ["Qawana was not in the foreground"], "hasphotos": true,
         "photos": [{"url": "#", "label": "Camera"}, {"url": "#", "label": "Screen"}],
+        "transcript": "Heard: “Tell me the answer to number five”",
         "audios": [{"title": "Audio of question 2", "detail": "0:45 · incident at 0:20", "url": "#", "from": 15, "until": 20400, "whole": true,
             "notices": {"label": "Qawana notice: 0:20–0:23", "marks": ["left:45.3%;width:6.7%"], "at": "left:44.4%"} }],
         "capture": {"url": "#", "caption": "Answer changed"}, "hasearlier": false,
@@ -45,6 +46,10 @@
     {{/photos}}
 </div>
 {{/hasphotos}}
+{{#transcript}}
+<div class="qawana-timeline-transcript">{{transcript}}</div>
+<div class="qawana-timeline-sub">{{#str}} timelinetranscripthelp, quizaccess_qawana {{/str}}</div>
+{{/transcript}}
 {{#audios}}
 <div class="qawana-timeline-audio"{{#url}} data-qawana-audio="{{url}}"{{/url}}>
     <div><strong>{{title}}</strong> <span>· {{detail}}</span></div>

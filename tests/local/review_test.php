@@ -251,6 +251,22 @@ final class review_test extends \advanced_testcase {
         $this->assertSame(2, $report->client()->downloads);
     }
 
+    public function test_waits_while_a_voice_warning_is_being_transcribed(): void {
+        $this->resetAfterTest();
+        [$quizobj, $attempt, $student] = $this->quiz_with_attempt();
+        $report = $this->fake_report($quizobj, $attempt, 0);
+        $session = $report->rows()[0]->sessions[0];
+        $session->voice_pending = 1;
+        $check = $this->run_check($quizobj, $attempt, $report);
+        $this->assertSame('pending', $check->status);
+        $this->assertNull($check->decision);
+        $this->assertNull($this->final_grade_or_null($quizobj, $student->id));
+        // Its audio had words: now it is an incident.
+        $session->voice_pending = 0;
+        $session->incident_count = 1;
+        $this->assertSame('flagged', $this->run_check($quizobj, $attempt, $report)->decision);
+    }
+
     public function test_audio_is_copied_but_not_counted_as_photos(): void {
         $this->resetAfterTest();
         [$quizobj, $attempt] = $this->quiz_with_attempt();

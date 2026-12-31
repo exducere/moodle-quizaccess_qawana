@@ -381,6 +381,7 @@ class report {
      * @return \stdClass[] session_id, type, severity, occurred_at, received_at (server time), details, status,
      *     matched, incident (bool), camera, screen, highlight, warning, captures (evidence ids of an answer backup capture, null
      *     if not uploaded yet), audio (rows of {@see audio()}), pending, missing,
+     *     transcript (words heard in a voice incident, or empty),
      *     order (arrival), ordinal (position among the events of the session
      *     with the same type and time, which is how the service identifies them), resolved and review (object or null)
      */
@@ -442,6 +443,7 @@ class report {
                     'ordinal' => $same[$key],
                     'resolved' => $e->resolved ?? null,
                     'review' => $e->review ?? null,
+                    'transcript' => trim((string) ($e->transcript->text ?? '')),
                 ];
             }
         }

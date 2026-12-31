@@ -180,7 +180,8 @@ class api_client {
      *
      * @param int $quizid
      * @return \stdClass[] session_id, moodle_user_id, attempt_id, status, first_event_at, last_event_at,
-     *     incident_count, serious, minor, risk, incident_types, evidence_count
+     *     incident_count, serious, minor, risk, incident_types, evidence_count,
+     *     voice_pending (voice warnings still being transcribed)
      */
     public function get_quiz_sessions(int $quizid): array {
         return $this->request('GET', '/v1/sites/me/quizzes/' . $quizid . '/sessions')->sessions ?? [];

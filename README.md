@@ -38,8 +38,8 @@ Inside Moodle the plugin adds:
   log events.
 - Optional **side recording** from the student's phone (second camera), watched or downloaded
   from the report according to capabilities, and a *Qawana reviewer* role.
-- **Listen to the incident**: when voice or loud noise is detected, the timeline plays the audio of that question,
-  starting a few seconds before.
+- **Listen to the incident**: when voice is detected, the timeline plays the audio of that question, starting a few
+  seconds before, and shows the words heard (automatic transcription by the Qawana service; it may contain mistakes).
 - A copy of every evidence photo and audio clip in the Moodle file storage, next to the attempt.
 
 ## Requirements and paid service
