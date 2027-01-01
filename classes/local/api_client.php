@@ -91,6 +91,7 @@ class api_client {
      * @param array|null $student username and email (null: not sent)
      * @param array|null $quiz name, course_id and course_name (null: not sent)
      * @param bool $biometric Whether the exam verifies the student's identity (not with "Monitor only").
+     * @param bool $liveness Whether the exam asks for the liveness check (not with "Computer lab").
      * @return \stdClass session_id, launch_id, launch_token, launch_url, token_expires_at, code, code_expires_at
      */
     public function create_launch(
@@ -103,7 +104,8 @@ class api_client {
         bool $spacephotos = true,
         ?array $student = null,
         ?array $quiz = null,
-        bool $biometric = true
+        bool $biometric = true,
+        bool $liveness = true
     ): \stdClass {
         $body = [
             'moodle_user_id' => $userid,
@@ -117,6 +119,8 @@ class api_client {
             'space_photos' => $spacephotos,
             // Without a camera there is no face to register or compare.
             'biometric' => $biometric,
+            // The service only accepts an exam without the liveness check if the quiz says so.
+            'liveness' => $liveness,
         ];
         if ($student !== null) {
             $body['student'] = ['moodle_user_id' => $userid] + $student;

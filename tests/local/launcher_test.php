@@ -445,6 +445,8 @@ final class launcher_test extends \advanced_testcase {
             public array $calls = [];
             /** @var bool[] whether each launch verifies the identity */
             public array $biometric = [];
+            /** @var bool[] whether each launch asks for the liveness check */
+            public array $liveness = [];
             /** @var array[] names received (student, quiz) */
             public array $names = [];
             /**
@@ -460,6 +462,7 @@ final class launcher_test extends \advanced_testcase {
              * @param array|null $student
              * @param array|null $quiz
              * @param bool $biometric
+             * @param bool $liveness
              * @return \stdClass
              */
             public function create_launch(
@@ -472,8 +475,10 @@ final class launcher_test extends \advanced_testcase {
                 bool $spacephotos = true,
                 ?array $student = null,
                 ?array $quiz = null,
-                bool $biometric = true
+                bool $biometric = true,
+                bool $liveness = true
             ): \stdClass {
+                $this->liveness[] = $liveness;
                 $this->biometric[] = $biometric;
                 $this->calls[] = [$userid, $preview, $spacephotos];
                 $this->names[] = [$student, $quiz];
@@ -505,12 +510,20 @@ final class launcher_test extends \advanced_testcase {
         launcher::create($this->cm, (int) $this->student->id, $client);
         $this->assertSame([(int) $this->student->id, false, false], end($client->calls));
         $this->assertTrue(end($client->biometric));
+        $this->assertTrue(end($client->liveness));
+
+        // Computer lab: the identity is checked, without the liveness check.
+        $DB->set_field('quizaccess_qawana', 'policy', policy::encode('lab', []), ['quizid' => $this->cm->instance]);
+        launcher::create($this->cm, (int) $this->student->id, $client);
+        $this->assertTrue(end($client->biometric));
+        $this->assertFalse(end($client->liveness));
 
         // Monitor only: neither room photos nor identity check.
         $DB->set_field('quizaccess_qawana', 'policy', policy::encode('monitor', []), ['quizid' => $this->cm->instance]);
         launcher::create($this->cm, (int) $this->student->id, $client);
         $this->assertSame([(int) $this->student->id, false, false], end($client->calls));
         $this->assertFalse(end($client->biometric));
+        $this->assertFalse(end($client->liveness));
 
         // Names for the dashboard (0.8.0): user, email, quiz and course; nothing if turned off.
         [$student, $quiz] = end($client->names);

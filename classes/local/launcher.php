@@ -106,7 +106,8 @@ class launcher {
             !empty($policy['space_photos']),
             $send ? directory::user($userid) : null,
             $send ? directory::quiz((int) $cm->instance) : null,
-            policy::uses_camera($policy)
+            policy::uses_camera($policy),
+            policy::asks_liveness($policy)
         );
         $result->preview = $preview;
         $result->launchid = (int) $record->id;

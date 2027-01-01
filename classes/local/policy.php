@@ -221,6 +221,17 @@ class policy {
     }
 
     /**
+     * Does the exam ask for the liveness check before it starts? Same rule as the application: not
+     * with "Monitor only" nor when incidents are not flagged ("Computer lab").
+     *
+     * @param array $effective resolved configuration
+     * @return bool
+     */
+    public static function asks_liveness(array $effective): bool {
+        return self::uses_camera($effective) && ($effective['incidents'] ?? '') !== 'none';
+    }
+
+    /**
      * Converts a value from a form or from the configuration ("10", "1", "warn") to the type of
      * the control. Returns null if the value is not valid.
      *
